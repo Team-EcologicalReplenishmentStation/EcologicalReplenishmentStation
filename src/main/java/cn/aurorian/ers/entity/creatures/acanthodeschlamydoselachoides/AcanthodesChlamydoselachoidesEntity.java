@@ -1,16 +1,17 @@
 package cn.aurorian.ers.entity.creatures.acanthodeschlamydoselachoides;
 
-import cn.aurorian.ers.client.animator.ChlamydoselachusAcanthodiiAnimator;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
+import cn.aurorian.ers.client.animator.instance.ChlamydoselachusAcanthodiiAnimator;
 import cn.aurorian.ers.entity.ErsEntity;
+import cn.aurorian.ers.entity.ErsWaterAnimal;
 import cn.aurorian.ers.entity.ai.movecontrol.ErsWaterAnimalMoveControl;
-import cn.aurorian.ers.entity.creatures.ErsWaterAnimal;
 import cn.aurorian.ers.entity.creatures.acanthodeschlamydoselachoides.ai.AcanthodesMeleeAttackGoal;
 import cn.aurorian.ers.entity.creatures.acanthodeschlamydoselachoides.navigation.AcanthodesNavigation;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.init.ErsMobEffects;
 import cn.aurorian.ers.item.ErsMobLargeBucket;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.entity.ai.goal.ErsHurtByTargetGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.DifficultyInstance;
@@ -20,7 +21,6 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingLookControl;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Bucketable;
@@ -30,13 +30,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 public class AcanthodesChlamydoselachoidesEntity extends ErsWaterAnimal
         implements ErsEntity<AcanthodesChlamydoselachoidesEntity>, Bucketable {
@@ -89,7 +89,7 @@ public class AcanthodesChlamydoselachoidesEntity extends ErsWaterAnimal
                 .add(Attributes.ATTACK_DAMAGE, 6)
                 .add(Attributes.MOVEMENT_SPEED, 1)
                 .add(Attributes.FOLLOW_RANGE, 64)
-                .add(ForgeMod.SWIM_SPEED.get(), 0.7);
+                .add(NeoForgeMod.SWIM_SPEED, 0.7);
     }
 
     public GeneralAnimator<AcanthodesChlamydoselachoidesEntity> getAnimator() {
@@ -100,7 +100,7 @@ public class AcanthodesChlamydoselachoidesEntity extends ErsWaterAnimal
     public void tick() {
         super.tick();
         if (level().isClientSide()) {
-            animator.tick();
+            getAnimator().tick();
         }
     }
 
@@ -109,7 +109,7 @@ public class AcanthodesChlamydoselachoidesEntity extends ErsWaterAnimal
         super.registerGoals();
         this.goalSelector.addGoal(1, new AcanthodesMeleeAttackGoal(this, 2, false));
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(1, new ErsHurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Squid.class, true));
         this.targetSelector.addGoal(
                 3,
@@ -118,7 +118,7 @@ public class AcanthodesChlamydoselachoidesEntity extends ErsWaterAnimal
                         LivingEntity.class,
                         true,
                         entity ->
-                                entity.hasEffect(ErsMobEffects.BLEEDING.get()) && entity.getType() != this.getType()));
+                                entity.hasEffect(ErsMobEffects.BLEEDING) && entity.getType() != this.getType()));
     }
 
     @Override
@@ -145,13 +145,12 @@ public class AcanthodesChlamydoselachoidesEntity extends ErsWaterAnimal
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (this.random.nextFloat() < 0.001f) {
             var customNameList = new String[] {"Flanker"};
             this.setCustomName(Component.literal(customNameList[this.random.nextInt(customNameList.length)]));
         }
 
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 }

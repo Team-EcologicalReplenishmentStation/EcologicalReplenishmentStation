@@ -2,11 +2,7 @@ package cn.aurorian.ers.client.model.entity;
 
 import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.entity.creatures.dentisauruslongirostris.DentisaurusLongirostrisEntity;
-import cn.aurorian.ers.molang.ErsMolang;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.core.molang.MolangParser;
 
 public class SwampDragonModel extends ErsModel<DentisaurusLongirostrisEntity> {
 
@@ -97,38 +93,5 @@ public class SwampDragonModel extends ErsModel<DentisaurusLongirostrisEntity> {
             return EcologicalReplenishmentStation.prefix(
                     "animations/entity/dentisaurus_longirostris_baby.animation.json");
         else return super.getAnimationResource(entity);
-    }
-
-    private static final Map<Integer, Integer> angleCache = new HashMap<>();
-
-    @Override
-    public void applyMolangQueries(DentisaurusLongirostrisEntity animatable, double animTime) {
-        super.applyMolangQueries(animatable, animTime);
-        MolangParser parser = MolangParser.INSTANCE;
-        angleCache.putIfAbsent(animatable.getId(), 0);
-        if (animatable.isVehicle())
-            parser.setMemoizedValue(ErsMolang.MOVE_TURN, () -> angleCache.get(animatable.getId()));
-        Integer angle = angleCache.get(animatable.getId());
-
-        if (animatable.getRotDirection().isNone()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 0);
-            parser.setMemoizedValue(ErsMolang.W_TURN, () -> 0);
-            if (angle > 0) angle--;
-            else if (angle < 0) angle++;
-        } else if (animatable.getRotDirection().isRight()) {
-            if (animatable.isMature()) parser.setMemoizedValue(ErsMolang.V_TURN, () -> -55);
-            else parser.setMemoizedValue(ErsMolang.V_TURN, () -> 55);
-            parser.setMemoizedValue(ErsMolang.W_TURN, () -> -100);
-
-            angle = Math.max(-30, --angle);
-
-        } else if (animatable.getRotDirection().isLeft()) {
-            if (animatable.isMature()) parser.setMemoizedValue(ErsMolang.V_TURN, () -> 55);
-            else parser.setMemoizedValue(ErsMolang.V_TURN, () -> -55);
-            parser.setMemoizedValue(ErsMolang.W_TURN, () -> 100);
-            angle = Math.min(30, ++angle);
-        }
-
-        angleCache.put(animatable.getId(), angle);
     }
 }

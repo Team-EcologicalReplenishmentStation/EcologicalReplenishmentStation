@@ -1,5 +1,7 @@
 package cn.aurorian.oasis.entity.tubunasusdurovela;
 
+import cn.aurorian.ers.entity.Breedable;
+import cn.aurorian.ers.entity.Feedable;
 import cn.aurorian.ers.client.ErsDataTickets;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
 import cn.aurorian.ers.entity.*;
@@ -10,17 +12,19 @@ import cn.aurorian.ers.entity.ai.goal.MobWanderGoal;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
 import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
-import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.init.ErsMobEffects;
+import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.item.ErsMobLargeBucket;
 import cn.aurorian.ers.item.equipment.MountEquipment;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.util.SimpleAnimationSpeedHandler;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
 import cn.aurorian.ers.util.TickHelper;
 import cn.aurorian.oasis.Oasis;
 import cn.aurorian.oasis.client.animator.TubunasusDurovelaAnimator;
 import cn.aurorian.oasis.entity.ai.OasisBreedGoal;
 import cn.aurorian.oasis.entity.imperiovenatorregius.ImperiovenatorRegiusEntity;
+import cn.aurorian.oasis.entity.tubunasusclyderotunda.TubunasusClyderotundaEntity;
 import cn.aurorian.oasis.entity.tubunasusdurovela.ai.TubunasusDurovelaSailGoal;
 import cn.aurorian.oasis.entity.tubunasusdurovela.ai.TubunasusMeleeAttackGoal;
 import cn.aurorian.oasis.entity.tubunasusdurovela.inventory.TubunasusDurovelaMenuProvider;
@@ -70,22 +74,21 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
 import org.joml.Vector3d;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovelaEntity>
-        implements HasGender, HasCustomInventoryScreen, Bucketable, VariantHolder<TubunasusDurovelaEntity.Variant> {
+        implements HasGender, HasCustomInventoryScreen, Bucketable, VariantHolder<TubunasusDurovelaEntity.Variant>, Feedable, Breedable {
     private final GeneralAnimator<TubunasusDurovelaEntity> animator;
     private int rushTimer = 0;
     private boolean crush = false;
@@ -104,9 +107,9 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
         super(type, level);
         animator = new TubunasusDurovelaAnimator(this);
         switchNavigator(true);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.createInventory();
-        this.setMaxUpStep(2f);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(2f);
         this.SWIM_COST = 0.15f;
         this.SPRINT_COST = 0.05f;
         this.RECOVER = 0.25f;
@@ -156,6 +159,30 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
     }
 
     @Override
+    public double getThirdPersonCameraDistance(boolean isBackView) {
+        double distance = super.getThirdPersonCameraDistance(isBackView);
+        if (rushTimer > 75) {
+            distance = Math.min(distance + (double) (rushTimer - 75) / 40, 8);
+        }
+        if (rushTimer > 167) {
+            distance = Math.min(distance + (double) (rushTimer - 167) / 40, 9);
+        }
+        return distance;
+    }
+
+    @Override
+    public double getThirdPersonCameraVerticalOffset(boolean isBackView) {
+        double verticalOffset = super.getThirdPersonCameraVerticalOffset(isBackView);
+        if (rushTimer > 75) {
+            verticalOffset = Math.min(verticalOffset + (double) (rushTimer - 75) / 40, 5);
+        }
+        if (rushTimer > 167) {
+            verticalOffset = Math.min(verticalOffset + (double) (rushTimer - 167) / 40, 6);
+        }
+        return verticalOffset;
+    }
+
+    @Override
     public GeneralAnimator<TubunasusDurovelaEntity> getAnimator() {
         return animator;
     }
@@ -177,13 +204,13 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
-        entityData.define(SAIL, true);
-        entityData.define(SCALE, 1.0f);
-        entityData.define(FROM_BUCKET, false);
-        entityData.define(GENDER, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+        builder.define(SAIL, true);
+        builder.define(SCALE, 1.0f);
+        builder.define(FROM_BUCKET, false);
+        builder.define(GENDER, false);
     }
 
     @Override
@@ -207,14 +234,8 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
     @Override
     public void openCustomInventoryScreen(@NotNull Player player) {
         if (!level().isClientSide() && isOwnedBy(player) && !isSoul()) {
-            NetworkHooks.openScreen(
-                    (ServerPlayer) player, new TubunasusDurovelaMenuProvider(this), buf -> buf.writeInt(this.getId()));
+            ((ServerPlayer) player).openMenu(new TubunasusDurovelaMenuProvider(this), buf -> buf.writeInt(this.getId()));
         }
-    }
-
-    @Override
-    public boolean canBreatheUnderwater() {
-        return true;
     }
 
     @Override
@@ -250,16 +271,16 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
     public void registerControllers(AnimatableManager.ControllerRegistrar controllerRegistrar) {
         AnimationController<TubunasusDurovelaEntity> main = new AnimationController<>(this, "main", 2, state -> {
                     RawAnimation builder = RawAnimation.begin();
-                    if (isInWater() && !onGround() && getFluidTypeHeight(ForgeMod.WATER_TYPE.get()) > 2f) {
-                        if (isSprinting() || (isBaby() && ErsUtils.isMoving(this))) {
+                    if (shouldPlaySwimAnimation()) {
+                        if (isSprinting() || (isBaby() && isMoving())) {
                             builder.thenLoop("animation.swim");
-                        } else if (ErsUtils.isMoving(this) && !isBaby()) {
+                        } else if (isMoving() && !isBaby()) {
                             builder.thenLoop("animation.swim2");
                         } else {
                             builder.thenLoop("animation.swim_idle");
                         }
                     } else {
-                        if (isSprinting()) {
+                        if (isSprinting() && (getControllingPassenger() != null || isMoving())) {
                             if (this.rushTimer < 75) {
                                 builder.thenLoop("animation.run");
                             } else if (this.rushTimer < 167) {
@@ -267,7 +288,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
                             } else {
                                 builder.thenLoop("animation.run3");
                             }
-                        } else if (state.isMoving() || ErsUtils.isMoving(this)) {
+                        } else if (isMoving()) {
                             builder.thenLoop("animation.walk");
                         } else if (!this.getRotDirection().isNone()) {
                             if (this.getRotDirection().isLeft()) {
@@ -281,7 +302,8 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
                     }
                     return state.setAndContinue(builder);
                 })
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>(Oasis.MODID));
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>(Oasis.MODID))
+                .setAnimationSpeedHandler(SimpleAnimationSpeedHandler::getMovementSlowdownSpeed);
 
         AnimationController<TubunasusDurovelaEntity> extra = new AnimationController<>(
                         this, "extra", 2, state -> PlayState.STOP)
@@ -325,23 +347,36 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
         }
     }
 
+    private boolean isHealingFood(ItemStack stack) {
+        return stack.is(Items.CARROT) || stack.is(Items.BEETROOT) || stack.is(Items.POTATO);
+    }
+
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand pHand) {
-        if (player.getMainHandItem().getItem() == ErsItems.LARGE_WATER_BUCKET.get()
-                && this.isTame()
-                && this.isOwnedBy(player)) {
+        ItemStack stack = player.getItemInHand(pHand);
+        if (stack.is(ErsItems.LARGE_WATER_BUCKET.get()) && this.isTame() && this.isOwnedBy(player)) {
             return ErsMobLargeBucket.bucketMobPickup(player, pHand, this).orElse(InteractionResult.PASS);
         }
 
-        if (!player.isCrouching() && !isBaby() && !isFood(player.getItemInHand(pHand))) {
-            if ((this.isTame() || !isInLove())
-                    && !this.isOwnedBy(player)
-                    && getPassengers().isEmpty()) return InteractionResult.PASS;
+        if (tryFeed(player, pHand)) return InteractionResult.sidedSuccess(level().isClientSide);
+        if (!player.isCrouching() && !isBaby() && !isFood(stack) && !isHealingFood(stack)) {
+            if ((this.isTame() || !isInLove()) && !this.isOwnedBy(player)) return InteractionResult.PASS;
             player.setYRot(getYRot());
             player.setXRot(getXRot());
             player.startRiding(this);
         }
         return super.mobInteract(player, pHand);
+    }
+
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isTame() && isOwnedBy(player) && isHealingFood(stack);
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        feed(5);
+        heal(5);
     }
 
     @Override
@@ -413,7 +448,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
                 .add(Attributes.ATTACK_DAMAGE, 8)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1)
                 .add(Attributes.FOLLOW_RANGE, 48)
-                .add(ForgeMod.SWIM_SPEED.get(), 4)
+                .add(NeoForgeMod.SWIM_SPEED, 4)
                 .add(Attributes.MOVEMENT_SPEED, 0.15);
     }
 
@@ -450,21 +485,15 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
         if (this.isInFluidType() && !this.onGround()) {
             float y = 0;
 
-            if (pPlayer.jumping && getSwimState() == 2) {
+            if (cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(pPlayer) && getSwimState() == 2) {
                 y = 0.4f;
                 if (!wasEyeInWater) setSwimState(1);
             }
 
-            if (rideSpeed != 0 && getSwimState() == 1) {
-                if (this.horizontalCollision) {
-                    y = 0.6f;
-                }
-            }
-
             if (isSailUp()) {
-                this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(10);
+                this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(10);
             } else {
-                this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(4);
+                this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(4);
             }
 
             return new Vec3(0, y, this.rideSpeed);
@@ -619,6 +648,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
                 if (buckingTimer % 20 == 0) {
                     if (this.random.nextFloat() < 0.05) {
                         this.tame(player);
+                        this.setTarget(null);
                         this.level().broadcastEntityEvent(this, (byte) 7);
                     }
                 }
@@ -651,8 +681,8 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
     public void updateMount() {
         this.getEntityData()
                 .set(NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
-        stopTriggeredAnimation("extra", "idle2");
-        stopTriggeredAnimation("extra", "idle3");
+        stopTriggeredAnim("extra", "idle2");
+        stopTriggeredAnim("extra", "idle3");
     }
 
     @Override
@@ -662,26 +692,34 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
     public void makeStuckInBlock(@NotNull BlockState pState, @NotNull Vec3 pMotionMultiplier) {}
 
     @Override
-    protected void stompDamage(float damage, LivingEntity living) {
-        if (living.hurt(this.damageSources().mobAttack(this), damage)) {
+    protected void onStompDamage(LivingEntity living) {
+        Vec3 vec31 = (new Vec3(this.getX() - living.getX(), 0.0D, this.getZ() - living.getZ()))
+                .normalize()
+                .scale(0.5F);
+        if (rushTimer > 167) living.addEffect(new MobEffectInstance(ErsMobEffects.FRACTURE, 600));
 
-            Vec3 vec31 = (new Vec3(this.getX() - living.getX(), 0.0D, this.getZ() - living.getZ()))
-                    .normalize()
-                    .scale(0.5F);
-            if (rushTimer > 167) living.addEffect(new MobEffectInstance(ErsMobEffects.FRACTURE.get(), 600));
-
-            living.setDeltaMovement(
-                    living.getDeltaMovement().x / 2.0D - vec31.x,
-                    living.onGround()
-                            ? Math.min(0.4D, living.getDeltaMovement().y / 2.0D + (double) 0.5F)
-                            : living.getDeltaMovement().y,
-                    living.getDeltaMovement().z / 2.0D - vec31.z);
-        }
+        living.setDeltaMovement(
+                living.getDeltaMovement().x / 2.0D - vec31.x,
+                living.onGround()
+                        ? Math.min(0.4D, living.getDeltaMovement().y / 2.0D + (double) 0.5F)
+                        : living.getDeltaMovement().y,
+                living.getDeltaMovement().z / 2.0D - vec31.z);
     }
 
     @Override
     public int getMaxSpawnClusterSize() {
         return 4;
+    }
+
+    @Override
+    public boolean isAlliedTo(@NotNull Entity entity) {
+        if (!isTame()
+                && (entity instanceof TubunasusClyderotundaEntity || entity instanceof TubunasusDurovelaEntity)
+                && entity instanceof ErsTamable tamable
+                && !tamable.isTame()) {
+            return true;
+        }
+        return super.isAlliedTo(entity);
     }
 
     @Override
@@ -694,7 +732,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
 
     private void checkAndBreakBlocksAhead() {
         if (level().isClientSide) return;
-        if (!ForgeEventFactory.getMobGriefingEvent(this.level(), this)) return;
+        if (!EventHooks.canEntityGrief(this.level(), this)) return;
 
         if (rushTimer < 75) return;
 
@@ -717,7 +755,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
                 float destroyTime = state.getDestroySpeed(level(), checkPos);
 
                 if (destroyTime < stoneDestroyTime && destroyTime > 0 && block.getExplosionResistance() <= 1200.0F) {
-                    if (ForgeEventFactory.getMobGriefingEvent(this.level(), this)) {
+                    if (EventHooks.canEntityGrief(this.level(), this)) {
                         shouldStop = level().destroyBlock(checkPos, true, this);
                     } else {
                         shouldStop = true;
@@ -737,12 +775,8 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
             return pSpawnData;
         } else {
             RandomSource random = pLevel.getRandom();
@@ -775,7 +809,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
             this.setCustomName(Component.literal(customNameList[this.random.nextInt(customNameList.length)]));
         }
 
-        SpawnGroupData returnValue = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        SpawnGroupData returnValue = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (isBaby()) {
             this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(50);
             this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.12);
@@ -807,7 +841,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
     }
 
     @Override
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose pPose) {
+    public @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pPose) {
         float scale = getScale();
         if (isBaby()) scale *= 0.5f;
         return this.getType().getDimensions().scale(scale);
@@ -823,7 +857,7 @@ public class TubunasusDurovelaEntity extends ErsTamableVehicle<TubunasusDurovela
 
     @Override
     public void saveToBucketTag(ItemStack pStack) {
-        this.addAdditionalSaveData(pStack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, pStack, this::addAdditionalSaveData);
     }
 
     @Override

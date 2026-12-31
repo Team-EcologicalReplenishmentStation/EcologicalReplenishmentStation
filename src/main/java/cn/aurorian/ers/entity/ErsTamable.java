@@ -1,5 +1,6 @@
 package cn.aurorian.ers.entity;
 
+import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.config.ErsServerConfig;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.init.ErsSerializers;
@@ -13,21 +14,30 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
@@ -57,6 +67,18 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal implements GeoEntity, ErsEntity<T> {
     protected ErsTamable(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
+    }
+
+    @Override
+    public boolean isFood(@NotNull ItemStack stack) {
+        return false;
+    }
+
+    protected static boolean isMeatFood(ItemStack stack) {
+        return stack.is(net.neoforged.neoforge.common.Tags.Items.FOODS_RAW_MEAT)
+                || stack.is(net.neoforged.neoforge.common.Tags.Items.FOODS_COOKED_MEAT)
+                || stack.is(net.neoforged.neoforge.common.Tags.Items.FOODS_RAW_FISH)
+                || stack.is(net.neoforged.neoforge.common.Tags.Items.FOODS_COOKED_FISH);
     }
 
     private static final EntityDataAccessor<Boolean> ENABLE =
@@ -89,6 +111,10 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
     private static final EntityDataAccessor<Vector3f> FOOD_POSITION =
             SynchedEntityData.defineId(ErsTamable.class, EntityDataSerializers.VECTOR3);
 
+    private static final ResourceLocation SOUL_BONUS = EcologicalReplenishmentStation.prefix("soul_level");
+    public static final String SOUL_LEVEL_KEY = "SoulLevel";
+    private static final EntityDataAccessor<Integer> SOUL_LEVEL =
+            SynchedEntityData.defineId(ErsTamable.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> SOUL =
             SynchedEntityData.defineId(ErsTamable.class, EntityDataSerializers.BOOLEAN);
 
@@ -171,7 +197,22 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
     }
 
     public Vector3f getFoodPosition() {
-        return entityData.get(FOOD_POSITION);
+        Vector3f foodPosition = entityData.get(FOOD_POSITION);
+        if (getControllingPassenger() != null
+                && (foodPosition.x != 0.0F || foodPosition.y != 0.0F || foodPosition.z != 0.0F)) {
+            return foodPosition;
+        }
+
+        // The food bone is supplied by the client renderer. AI attacks also run on
+        // a dedicated server, where that renderer may never have sent a position.
+        // AI must always use a server-authoritative mouth point so stale client
+        // bone data cannot move its attack box.
+        Vec3 look = getLookAngle();
+        double forward = Math.max(0.75D, getBbWidth() * 0.65D);
+        return new Vector3f(
+                (float) (look.x * forward),
+                (float) (getBbHeight() * 0.55D),
+                (float) (look.z * forward));
     }
 
     public int getCommand() {
@@ -188,6 +229,42 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
 
     public void setSoul(boolean soul) {
         this.entityData.set(SOUL, soul);
+        if (!soul) {
+            this.entityData.set(SOUL_LEVEL, 0);
+            if (!level().isClientSide) applySoulLevelBonuses(0);
+        }
+    }
+
+    public static int storedSoulLevel(CompoundTag tag) {
+        // Older collections and existing souls have no level field.
+        return Math.max(1, tag.getInt(SOUL_LEVEL_KEY));
+    }
+
+    public int getSoulLevel() {
+        return isSoul() ? Math.max(1, entityData.get(SOUL_LEVEL)) : 0;
+    }
+
+    public void setSoulLevel(int level) {
+        if (!isSoul()) return;
+        entityData.set(SOUL_LEVEL, Math.max(1, level));
+        if (!level().isClientSide) applySoulLevelBonuses(getSoulLevel());
+    }
+
+    protected void applySoulLevelBonuses(int level) {
+        int effectiveLevel = isSoul() ? level : 0;
+        setSoulBonus(getAttribute(Attributes.MAX_HEALTH), SoulProgression.maxHealthBonus(effectiveLevel));
+        setSoulBonus(getAttribute(Attributes.ATTACK_DAMAGE), SoulProgression.attackDamageBonus(effectiveLevel));
+    }
+
+    // A stable ID per attribute keeps reloads and recalls from stacking bonuses.
+    private static void setSoulBonus(@Nullable AttributeInstance attribute, double amount) {
+        if (attribute == null) return;
+        if (amount == 0) {
+            attribute.removeModifier(SOUL_BONUS);
+        } else {
+            attribute.addOrReplacePermanentModifier(
+                    new AttributeModifier(SOUL_BONUS, amount, AttributeModifier.Operation.ADD_VALUE));
+        }
     }
 
     public void feed(int foodAmount) {
@@ -203,19 +280,20 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ENABLE, false);
-        this.entityData.define(DIMENSION, "");
-        this.entityData.define(X, 0);
-        this.entityData.define(Y, 0);
-        this.entityData.define(Z, 0);
-        this.entityData.define(AGE_TICKS, 0);
-        this.entityData.define(HUNGER, 100f);
-        this.entityData.define(COMMAND, 0);
-        this.entityData.define(ATTACK_STATE, new MobAttack(AttackType.EMPTY, this));
-        this.entityData.define(FOOD_POSITION, new Vector3f(0, 0, 0));
-        this.entityData.define(SOUL, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ENABLE, false);
+        builder.define(DIMENSION, "");
+        builder.define(X, 0);
+        builder.define(Y, 0);
+        builder.define(Z, 0);
+        builder.define(AGE_TICKS, 0);
+        builder.define(HUNGER, 100f);
+        builder.define(COMMAND, 0);
+        builder.define(ATTACK_STATE, new MobAttack(AttackType.EMPTY, this));
+        builder.define(FOOD_POSITION, new Vector3f(0, 0, 0));
+        builder.define(SOUL, false);
+        builder.define(SOUL_LEVEL, 0);
     }
 
     @Override
@@ -242,8 +320,10 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
         }
 
         compound.putBoolean("Soul", isSoul());
+        if (isSoul()) compound.putInt(SOUL_LEVEL_KEY, getSoulLevel());
 
-        if (hasCustomName()) compound.putString("CustomName", Component.Serializer.toJson(this.getCustomName()));
+        if (hasCustomName())
+            compound.putString("CustomName", Component.Serializer.toJson(this.getCustomName(), registryAccess()));
     }
 
     @Override
@@ -273,9 +353,10 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
         }
 
         setSoul(compoundTag.getBoolean("Soul"));
+        if (isSoul()) setSoulLevel(storedSoulLevel(compoundTag));
 
         if (compoundTag.contains("CustomName"))
-            this.setCustomName(Component.Serializer.fromJson(compoundTag.getString("CustomName")));
+            this.setCustomName(Component.Serializer.fromJson(compoundTag.getString("CustomName"), registryAccess()));
     }
 
     @Override
@@ -289,20 +370,67 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
-        if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
-        }
-
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+            @Nullable SpawnGroupData pSpawnData) {
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     @Override
     public boolean removeWhenFarAway(double pDistanceToClosestPlayer) {
         return isSoul();
+    }
+
+    protected boolean isTouchingWaterBottom() {
+        return this.onGround() || this.hasWaterBottomSupport(0.05);
+    }
+
+    protected boolean hasWaterBottomSupport(double distance) {
+        AABB bounds = this.getBoundingBox();
+        AABB supportBox = new AABB(
+                bounds.minX + 0.001,
+                bounds.minY - distance,
+                bounds.minZ + 0.001,
+                bounds.maxX - 0.001,
+                bounds.minY,
+                bounds.maxZ - 0.001);
+        return this.level().getBlockCollisions(this, supportBox).iterator().hasNext();
+    }
+
+    protected void waterAiStep(float waterHeight) {
+        boolean inWater = this.isInWater();
+        this.setNoGravity(inWater && !this.isTouchingWaterBottom());
+        if (inWater) {
+            this.adjustWaterDepth(waterHeight);
+        }
+    }
+
+    protected void adjustWaterDepth(float waterHeight) {
+        float effectiveWaterHeight = Math.min(waterHeight, this.getBbHeight() * 0.65f);
+        float fluidHeight = (float) this.getFluidTypeHeight(NeoForgeMod.WATER_TYPE.value());
+        float depthDelta = effectiveWaterHeight - fluidHeight;
+        if (depthDelta > 0) {
+            float sinkSpeed = -0.06f - 0.48f * Mth.clamp(depthDelta / effectiveWaterHeight, 0.0f, 1.0f);
+            this.setDeltaMovement(this.getDeltaMovement().add(0, sinkSpeed, 0));
+        }
+    }
+
+    @Override
+    protected float tickHeadTurn(float yRot, float animStep) {
+        if (this.getControllingPassenger() == null
+                && (this.isInSittingPose() || (this.getCommand() == 1 && this.isTouchingWaterBottom()))) {
+            // Keep the body's heading on the server and use its synced yaw on clients.
+            if (this.level().isClientSide()) {
+                this.yBodyRot = this.getYRot();
+            } else {
+                this.setYRot(this.yBodyRot);
+            }
+            this.yHeadRot = this.yBodyRot;
+            this.setXRot(0.0F);
+            if (this instanceof ErsTamableVehicle<?> vehicle && !vehicle.getRotDirection().isNone()) {
+                vehicle.setRotDirection(MobRotDirection.of(MobRotDirection.RotDirection.NONE, false));
+            }
+            return animStep;
+        }
+        return super.tickHeadTurn(yRot, animStep);
     }
 
     @Override
@@ -327,7 +455,7 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
 
         this.setAttackState(new MobAttack(type, this));
         if (type.isForcePlay()) {
-            this.stopTriggeredAnimation("attack", type.getAnimName());
+            this.stopTriggeredAnim("attack", type.getAnimName());
         }
         triggerAnim("attack", type.getAnimName());
     }
@@ -383,5 +511,9 @@ public abstract class ErsTamable<T extends ErsTamable<?>> extends TamableAnimal 
 
     public boolean mightBeSleeping() {
         return false;
+    }
+
+    public boolean isRestingForSleep() {
+        return mightBeSleeping();
     }
 }

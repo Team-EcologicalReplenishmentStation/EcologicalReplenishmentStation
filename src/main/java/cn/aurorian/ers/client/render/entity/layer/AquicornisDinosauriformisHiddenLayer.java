@@ -84,15 +84,11 @@ public class AquicornisDinosauriformisHiddenLayer extends GeoRenderLayer<Aquicor
                         partialTick,
                         packedLight,
                         OverlayTexture.NO_OVERLAY,
-                        1.0F,
-                        1.0F,
-                        1.0F,
-                        1.0F);
+                        0xFFFFFFFF);
     }
 
     @Override
     protected ResourceLocation getTextureResource(AquicornisDinosauriformisEntity animatable) {
-        ;
         return EcologicalReplenishmentStation.prefix("textures/entity/aquicornis_dinosauriformis/layer.png");
     }
 }

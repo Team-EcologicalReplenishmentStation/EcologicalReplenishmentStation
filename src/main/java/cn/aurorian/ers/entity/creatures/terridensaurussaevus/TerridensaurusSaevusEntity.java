@@ -1,23 +1,30 @@
 package cn.aurorian.ers.entity.creatures.terridensaurussaevus;
 
+import cn.aurorian.ers.entity.Feedable;
+import cn.aurorian.ers.EcologicalReplenishmentStation;
+import cn.aurorian.ers.api.hitbox.GeckoHitboxProfile;
+import cn.aurorian.ers.api.hitbox.GeckoHitboxProfile.Region;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
-import cn.aurorian.ers.client.animator.TerridensaurusSaevusAnimator;
+import cn.aurorian.ers.client.animator.instance.TerridensaurusSaevusAnimator;
 import cn.aurorian.ers.entity.*;
+import cn.aurorian.ers.entity.ai.ErsSleepController.Schedule;
 import cn.aurorian.ers.entity.ai.ErsTamableLookAtPlayerGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.MobFollowOwnerGoal;
+import cn.aurorian.ers.entity.ai.goal.MobWaterAvoidingRandomStrollGoal;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
 import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
 import cn.aurorian.ers.entity.creatures.terridensaurussaevus.ai.TerridensaurusSaevusAttackGoal;
 import cn.aurorian.ers.entity.creatures.terridensaurussaevus.inventory.TerridensaurusSaevusMenuProvider;
+import cn.aurorian.ers.block.NestBlock;
 import cn.aurorian.ers.init.ErsBlocks;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.util.SimpleAnimationSpeedHandler;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
-import cn.aurorian.ers.util.TickHelper;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.UUID;
@@ -44,39 +51,58 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
 
-public class TerridensaurusSaevusEntity extends ErsTamableVehicle<TerridensaurusSaevusEntity>
-        implements ContainerListener, HasCustomInventoryScreen, VariantHolder<TerridensaurusSaevusEntity.Variant> {
+public class TerridensaurusSaevusEntity extends ErsGeckoHitboxVehicle<TerridensaurusSaevusEntity>
+        implements ContainerListener, HasCustomInventoryScreen, VariantHolder<TerridensaurusSaevusEntity.Variant>, Feedable {
+    private static final GeckoHitboxProfile HITBOX_PROFILE = GeckoHitboxProfile.forEntityModels(
+            TerridensaurusSaevusEntity.class, EcologicalReplenishmentStation.prefix("terridensaurus_saevus"), List.of(
+            new Region("head", List.of("maxilla", "jaw", "throat"), List.of("armor1")),
+            new Region("neck", List.of("neck", "neck2", "neck3"), List.of("armor2")),
+            new Region("torso", List.of("body_up", "chest", "left_fin", "left_fin2", "right_fin", "right_fin2"),
+                    List.of("armor3", "armor10")),
+            new Region("left_arm", List.of("left_arm", "left_arm2", "left_hand", "left_finger1",
+                    "left_finger1_1", "left_finger2", "left_finger2_1", "left_inger2_1", "left_finger3",
+                    "left_finger3_1", "left_finger4"), List.of()),
+            new Region("right_arm", List.of("right_arm", "right_arm2", "right_hand", "right_finger1",
+                    "right_finger1_1", "right_finger2", "right_finger2_1", "right_finger3", "right_finger3_1",
+                    "right_finger4"), List.of()),
+            new Region("left_leg", List.of("left_leg", "left_lower_leg", "left_lower_leg2", "left_foot",
+                    "left_toe1", "left_toe2", "left_toe3", "left_toe4", "left_toe5", "left_toe6"),
+                    List.of("armor4", "armor6")),
+            new Region("right_leg", List.of("right_leg", "right_lower_leg", "right_lower_leg2", "right_foot",
+                    "right_toe1", "right_toe2", "right_toe3", "right_toe4", "right_toe5", "right_toe6"),
+                    List.of("armor5", "armor7")),
+            new Region("tail_base", List.of("tail", "tail2"), List.of("armor8"), 0.05F),
+            new Region("tail_middle", List.of("tail3", "tail4", "tail5"), List.of("armor9"), 0.05F),
+            new Region("tail_tip", List.of("tail6", "tail7"), List.of("armor11", "armor12"), 0.05F)));
+
     public TerridensaurusSaevusEntity(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
-        super(pEntityType, pLevel);
+        super(pEntityType, pLevel, HITBOX_PROFILE, new ModelOrientation(-60, -60, 0, 7, 0, 0));
         switchNavigator(true);
         animator = new TerridensaurusSaevusAnimator(this);
-        this.setMaxUpStep(2f);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(2f);
         this.createInventory();
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.SWIM_COST = 0.15f;
         this.SPRINT_COST = 0.1f;
         this.RECOVER = 0.35f;
@@ -112,10 +138,10 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(300, 600));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -124,9 +150,9 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
                 .add(Attributes.MAX_HEALTH, 325)
                 .add(Attributes.FOLLOW_RANGE, 48)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1)
-                .add(Attributes.ATTACK_DAMAGE, 27)
+                .add(Attributes.ATTACK_DAMAGE, 35)
                 .add(Attributes.ARMOR, 6)
-                .add(ForgeMod.SWIM_SPEED.get(), 4);
+                .add(NeoForgeMod.SWIM_SPEED, 4);
     }
 
     @Override
@@ -137,15 +163,11 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     @Override
     public void updateMount() {
         this.getEntityData()
-                .set(NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
-        getAnimatableInstanceCache()
-                .getManagerForId(getId())
-                .getAnimationControllers()
-                .get("extra")
-                .stop();
+                .set(NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(300, 600));
+        stopExtraAnimation();
         if (this.getAttackState().isEmpty()) {
-            stopTriggeredAnimation("attack", "knockdown_left");
-            stopTriggeredAnimation("attack", "knockdown_right");
+            stopTriggeredAnim("attack", "knockdown_left");
+            stopTriggeredAnim("attack", "knockdown_right");
         }
     }
 
@@ -175,7 +197,7 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     }
 
     @Override
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose pPose) {
+    public @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pPose) {
         int age = getAgeInDays();
         float scale;
         if (this.isMature()) {
@@ -192,12 +214,14 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     @Override
     public boolean isFood(@NotNull ItemStack pStack) {
         return pStack.is(ErsItems.MEAT_FEED.get())
-                || (pStack.getFoodProperties(this) != null
-                        && pStack.getFoodProperties(this).isMeat());
+                || isMeatFood(pStack);
     }
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand pHand) {
+        if (pHand == InteractionHand.MAIN_HAND && tryFeed(player, pHand)) {
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (isTame()
                 && !isVehicle()
                 && this.isOwnedBy(player)
@@ -235,37 +259,34 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
             if (isOrderedToSit()) setTarget(null);
         }
 
-        if (!level().isClientSide && (player.getMainHandItem().is(ErsItems.MEAT_FEED.get()))) {
-            if (!this.isTame() && this.getAgeInDays() < 1) {
-                if (this.random.nextInt(3) == 0 && !ForgeEventFactory.onAnimalTame(this, player)) {
-                    this.tame(player);
-                    this.level().broadcastEntityEvent(this, (byte) 7);
-                } else {
-                    this.level().broadcastEntityEvent(this, (byte) 6);
-                }
-            } else if (this.isTame()) {
-                this.feed(10);
-                this.heal(10);
-                player.getMainHandItem().shrink(1);
-            }
-        }
-
-        if (!level().isClientSide) {
-            FoodProperties foodProperties = player.getMainHandItem().getFoodProperties(this);
-            if (foodProperties != null && foodProperties.isMeat()) {
-                this.feed(1);
-                this.heal(1);
-                player.getMainHandItem().shrink(1);
-            }
-        }
+        if (isFood(player.getItemInHand(pHand))) return InteractionResult.PASS;
         return super.mobInteract(player, pHand);
     }
 
     @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isMeatFood(stack) || (stack.is(ErsItems.MEAT_FEED.get()) && (isTame() || getAgeInDays() < 1));
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (!isTame() && stack.is(ErsItems.MEAT_FEED.get())) {
+            boolean success = random.nextInt(3) == 0 && !EventHooks.onAnimalTame(this, player);
+            if (success) tame(player);
+            level().broadcastEntityEvent(this, success ? (byte) 7 : (byte) 6);
+        } else {
+            int amount = stack.is(ErsItems.MEAT_FEED.get()) ? 10 : 1;
+            feed(amount);
+            heal(amount);
+        }
+    }
+
+    @Override
     protected void registerGoals() {
+        registerHighGroundRetreat();
         goalSelector.addGoal(1, new TerridensaurusSaevusAttackGoal(this, 2, false));
-        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.2D, 7.0F, 4.0F, 64F, false));
-        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 1.2) {
+        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.2D, 7.0F, 4.0F, 64F, false, true));
+        goalSelector.addGoal(5, new MobWaterAvoidingRandomStrollGoal(this, 1.2, true) {
             @Override
             public boolean canUse() {
                 if (!((TerridensaurusSaevusEntity) this.mob)
@@ -274,7 +295,7 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
                         .canMove()) {
                     return false;
                 }
-                if (((ErsTamable<?>) this.mob).updateSkyBrightness() > 8) return false;
+                if (isRestingForSleep() || updateSkyBrightness() > 8) return false;
                 return super.canUse() && ((TerridensaurusSaevusEntity) this.mob).getCommand() != 1;
             }
         });
@@ -283,7 +304,7 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true) {
             @Override
             public boolean canUse() {
-                return super.canUse() && !isTame() && !mightBeSleeping();
+                return !isRestingForSleep() && !isTame() && super.canUse();
             }
         });
         targetSelector.addGoal(2, new ErsTamableOwnerHurtByTargetGoal(this));
@@ -291,67 +312,24 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
         targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Animal.class, Boolean.TRUE) {
             @Override
             public boolean canUse() {
-                return super.canUse()
-                        && getHunger() < 70
+                return !isRestingForSleep() && getHunger() < 70
+                        && super.canUse()
                         && !target.isAlliedTo(mob)
                         && !target.isInWater()
                         && (target instanceof TamableAnimal ta && !ta.isTame() || !(target instanceof TamableAnimal))
-                        && !mightBeSleeping()
                         && !(target instanceof TerridensaurusSaevusEntity);
             }
         });
     }
 
     @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllerRegistrar) {
-        AnimationController<TerridensaurusSaevusEntity> main = new AnimationController<>(this, "main", 2, state -> {
-                    RawAnimation builder = RawAnimation.begin();
-                    if (isInWater()
-                            && !onGround()
-                            && (!isMature() || getFluidTypeHeight(ForgeMod.WATER_TYPE.get()) > 2f * getRenderSize())) {
-                        if (isMoving() && isSprinting()) {
-                            builder.thenLoop("animation.quickly_swimming");
-                        } else if (isMoving() && !isSprinting()) {
-                            builder.thenLoop("animation.swim");
-                        } else {
-                            builder.thenLoop("animation.swim_idle");
-                        }
-                    } else {
-                        if (isMoving() && isSprinting()) {
-                            builder.thenLoop("animation.run");
-                        } else if (isMoving()) {
-                            builder.thenLoop("animation.walk");
-                        } else if (!this.getRotDirection().isNone()) {
-                            if (this.getRotDirection().isLeft()) {
-                                builder.thenLoop("animation.-left");
-                            } else {
-                                builder.thenLoop("animation.+right");
-                            }
-                        } else {
-                            if (getCommand() == 1) {
-                                builder.thenLoop("animation.idle_sit");
-                            } else if (mightBeSleeping()) {
-                                builder.thenLoop("animation.sleep");
-                            } else {
-                                builder.thenLoop("animation.idle");
-                            }
-                        }
-                    }
-
-                    return state.setAndContinue(builder);
-                })
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
-
-        AnimationController<TerridensaurusSaevusEntity> extra = new AnimationController<>(
-                        this, "extra", 10, state -> PlayState.STOP)
-                .triggerableAnim("idle2", RawAnimation.begin().thenPlay("animation.idle2"))
-                .triggerableAnim("idle3", RawAnimation.begin().thenPlay("animation.idle3"))
-                .triggerableAnim("idle_sit2", RawAnimation.begin().thenPlay("animation.idle_sit2"))
-                .triggerableAnim("idle_sit3", RawAnimation.begin().thenPlay("animation.idle_sit3"))
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
-
-        AnimationController<TerridensaurusSaevusEntity> attack = new AnimationController<>(
-                        this, "attack", 10, state -> PlayState.STOP)
+    public void registerControllers(ControllerRegistrar controllers) {
+        var main = new AnimationController<>(this, "main", 2,
+                state -> state.setAndContinue(RawAnimation.begin().thenLoop(movementAnimation())))
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>())
+                .setAnimationSpeedHandler(SimpleAnimationSpeedHandler::getMovementSlowdownSpeed);
+        var attack = new AnimationController<>(this, "attack", 10,
+                state -> PlayState.STOP)
                 .triggerableAnim("attack", RawAnimation.begin().thenPlay("animation.attack"))
                 .triggerableAnim("attack2", RawAnimation.begin().thenPlay("animation.attack2"))
                 .triggerableAnim("roar", RawAnimation.begin().thenPlay("animation.roar"))
@@ -361,8 +339,28 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
                 .triggerableAnim("left_attack_turn", RawAnimation.begin().thenPlay("animation.left_attack"))
                 .triggerableAnim("right_attack_turn", RawAnimation.begin().thenPlay("animation.right_attack"))
                 .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
+        var extra = new AnimationController<>(this, "extra", 10,
+                state -> PlayState.STOP)
+                .triggerableAnim("idle2", RawAnimation.begin().thenPlay("animation.idle2"))
+                .triggerableAnim("idle3", RawAnimation.begin().thenPlay("animation.idle3"))
+                .triggerableAnim("idle_sit2", RawAnimation.begin().thenPlay("animation.idle_sit2"))
+                .triggerableAnim("idle_sit3", RawAnimation.begin().thenPlay("animation.idle_sit3"))
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
+        controllers.add(main, attack, extra);
+    }
 
-        controllerRegistrar.add(main, attack, extra);
+    private String movementAnimation() {
+        if (shouldPlaySwimAnimation()
+                && (!isMature() || getFluidTypeHeight(NeoForgeMod.WATER_TYPE.value()) > 2F * getRenderSize())) {
+            if (!isMoving()) return "animation.swim_idle";
+            return isSprinting() ? "animation.quickly_swimming" : "animation.swim";
+        }
+        if (getCommand() == 1) return "animation.idle_sit";
+        if (isMoving()) return isSprinting() ? "animation.run" : "animation.walk";
+        if (!getRotDirection().isNone()) {
+            return getRotDirection().isLeft() ? "animation.-left" : "animation.+right";
+        }
+        return mightBeSleeping() ? "animation.sleep" : "animation.idle";
     }
 
     @Override
@@ -371,34 +369,22 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     }
 
     @Override
-    public boolean mightBeSleeping() {
-        return updateSkyBrightness() > 8
-                && this.getControllingPassenger() == null
-                && getCommand() == 0
-                && this.getAttackState().getType() == AttackType.EMPTY
-                && this.getTarget() == null
-                && !this.isInWater()
-                && !isBloody();
+    protected Schedule sleepSchedule() {
+        return Schedule.NIGHT;
     }
 
     @Override
     protected @NotNull Vec3 getRiddenInput(@NotNull Player pPlayer, @NotNull Vec3 pTravelVector) {
-        if (this.rideSpeed != 0 || pPlayer.jumping) {
+        if (this.rideSpeed != 0 || cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(pPlayer)) {
             updateMount();
             if (getCommand() == 1) this.setCommand(0);
         }
         if (this.isInFluidType() && !this.onGround()) {
             float y = 0;
 
-            if (pPlayer.jumping && getSwimState() == 2) {
+            if (cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(pPlayer) && getSwimState() == 2) {
                 y = 0.4f;
                 if (!wasEyeInWater) setSwimState(1);
-            }
-
-            if (rideSpeed != 0 && getSwimState() == 1) {
-                if (this.horizontalCollision) {
-                    y = 0.6f;
-                }
             }
 
             return new Vec3(0, y, this.rideSpeed);
@@ -432,15 +418,6 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
         this.rideSpeed = speed;
     }
 
-    public void tickStableHead() {
-        float pitch = this.getAnimator().getModelPitch(this.getAnimator().getPartialTick());
-        if (this.isInWater()) {
-            setStableHead(pitch < 20);
-        } else if (this.onGround()) {
-            setStableHead(true);
-        }
-    }
-
     @Override
     public void equipSaddle() {
         this.inventory.setItem(0, new ItemStack(ErsItems.SAEVUS_SADDLE.get()));
@@ -466,9 +443,7 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     @Override
     public void openCustomInventoryScreen(@NotNull Player player) {
         if (!level().isClientSide() && !isSoul()) {
-            NetworkHooks.openScreen(
-                    (ServerPlayer) player,
-                    new TerridensaurusSaevusMenuProvider(this),
+            ((ServerPlayer) player).openMenu(new TerridensaurusSaevusMenuProvider(this),
                     buf -> buf.writeInt(this.getId()));
         }
     }
@@ -494,6 +469,7 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     public void tick() {
         super.tick();
         if (!level().isClientSide()) {
+            animator.tick();
             tickCommonServer();
 
             if (tickCount % 20 == 0) {
@@ -509,14 +485,14 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
             if (this.isSprinting() && isMature()) {
                 stompEffect(3f, 0.5f, checkEquipment(ErsItems.SCRATCHING_BOARD.get()) ? 6f : 4f);
             }
-        } else {
-            boolean flag2 = onGround() && !isMoving() && this.getAttackState().getType() == AttackType.EMPTY;
+
+            boolean canPlayExtra = !isRestingForSleep() && onGround() && !isMoving() && getAttackState().getType() == AttackType.EMPTY;
 
             if (this.tickCount > this.entityData.get(NEXT_CHANGE_TIME)) {
                 this.entityData.set(
-                        NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
+                        NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(300, 600));
                 int newState = RandomSource.create().nextInt(4);
-                if (newState != 0 && flag2) {
+                if (newState != 0 && canPlayExtra) {
                     if (getCommand() == 1) {
                         if (newState == 1) {
                             triggerAnim("extra", "idle_sit2");
@@ -534,6 +510,7 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
                     }
                 }
             }
+        } else {
             if (this.isMoving()) {
                 updateMount();
             }
@@ -573,8 +550,8 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
 
         if (isInWater()) {
             if (onGround()) {
-                this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(8f);
-            } else this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(4f);
+                this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(8f);
+            } else this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(4f);
         }
     }
 
@@ -621,34 +598,13 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
         return baseHealth;
     }
 
-    private void placeNest() {
-        if (this.level().isClientSide) return;
-        BlockState state = ErsBlocks.SAEVUS_NEST.get().defaultBlockState();
-        BlockPos pos = this.blockPosition();
-        Level level = this.level();
-
-        double yRot = Math.toRadians(this.getYRot());
-        int offsetX = (int) (-Math.sin(yRot) * 1.5);
-        int offsetZ = (int) (Math.cos(yRot) * 1.5);
-
-        BlockPos targetPos = pos.offset(offsetX, 0, offsetZ);
-        if (level.getBlockState(targetPos).isAir()
-                && level.getBlockState(targetPos.below()).isSolidRender(level, targetPos.below())) {
-            level.setBlock(targetPos, state, 3);
-        }
-    }
-
     @Override
     public @NotNull SpawnGroupData finalizeSpawn(
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
             return pSpawnData;
         } else {
             RandomSource $$6 = pLevel.getRandom();
@@ -673,18 +629,22 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
             }
             updateAgeFromServer();
             this.setHealth(this.getMaxHealth());
-            if (isMature()) {
-                if (this.random.nextFloat() < 0.15f) {
-                    TickHelper.tickLater(level(), 20, this::placeNest);
-                }
-            }
+            NestBlock.tryScheduleNest(this, pReason, ErsBlocks.SAEVUS_NEST.get(), 1.5);
             if (this.random.nextFloat() < 0.005f) {
-                var customNameList =
-                        new String[] {"Icarian", "Halgus_DEVIL", "remake", "Guardian", "Emperor", "Taroth"};
+                var customNameList = new String[] {
+                    "Icarian",
+                    "Halgus_DEVIL",
+                    "remake",
+                    "Guardian",
+                    "Emperor",
+                    "Taroth",
+                    "Aurelia_aurita",
+                    "Sanguinonychus"
+                };
                 this.setCustomName(Component.literal(customNameList[this.random.nextInt(customNameList.length)]));
             }
 
-            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         }
     }
 
@@ -697,11 +657,11 @@ public class TerridensaurusSaevusEntity extends ErsTamableVehicle<Terridensaurus
     }
 
     @Override
-    protected void dropCustomDeathLoot(@NotNull DamageSource pSource, int pLooting, boolean pRecentlyHit) {
+    protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel level, @NotNull DamageSource pSource, boolean pRecentlyHit) {
         if (isSoul()) return;
 
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
-        if (isMature() && random.nextFloat() < 0.3f) {
+        super.dropCustomDeathLoot(level, pSource, pRecentlyHit);
+        if (isMature() && random.nextFloat() < 0.5f) {
             ItemStack stack = new ItemStack(ErsItems.SAEVUS_EGG.get());
             this.spawnAtLocation(stack);
         }

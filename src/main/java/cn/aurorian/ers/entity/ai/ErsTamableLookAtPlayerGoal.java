@@ -13,20 +13,18 @@ public class ErsTamableLookAtPlayerGoal extends LookAtPlayerGoal {
         this.mob = (ErsTamable<?>) mob;
     }
 
+    private boolean canLook() {
+        return !mob.isVehicle() && !mob.isRestingForSleep();
+    }
+
     @Override
     public boolean canUse() {
-        if (this.mob.isVehicle()) {
-            return false;
-        }
-        return super.canUse() && !mob.mightBeSleeping();
+        return canLook() && super.canUse();
     }
 
     @Override
     public boolean canContinueToUse() {
-        if (this.mob.isVehicle()) {
-            return false;
-        }
-        return super.canContinueToUse() && !mob.mightBeSleeping();
+        return canLook() && super.canContinueToUse();
     }
 
     @Override

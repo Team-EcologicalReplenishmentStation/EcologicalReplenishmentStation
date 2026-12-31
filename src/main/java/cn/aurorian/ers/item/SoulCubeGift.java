@@ -2,6 +2,7 @@ package cn.aurorian.ers.item;
 
 import cn.aurorian.ers.entity.ErsTamable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -11,6 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.NotNull;
 
 public class SoulCubeGift extends Item {
@@ -30,7 +32,7 @@ public class SoulCubeGift extends Item {
 
             pet.setEnable(true);
 
-            CompoundTag tag = itemStack.getOrCreateTag();
+            CompoundTag tag = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
             pet.setDimension(target.level().dimension().toString());
             pet.setRespawnPos(new BlockPos(tag.getInt("X"), tag.getInt("Y"), tag.getInt("Z")));
             itemStack.shrink(1);

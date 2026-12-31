@@ -32,18 +32,21 @@ public class DentisaurusLongirostrisScreen extends AbstractContainerScreen<Denti
         this.menu.entity.getAnimator().isInScreen = true;
         InventoryScreen.renderEntityInInventoryFollowsMouse(
                 pGuiGraphics,
-                this.leftPos + 51,
-                this.topPos + 60,
+                this.leftPos + 20,
+                this.topPos + 10,
+                this.leftPos + 82,
+                this.topPos + 70,
                 10,
-                (float) (this.leftPos + 51) - pMouseX,
-                (float) (this.topPos + 60 - 50) - pMouseY,
+                0.0F,
+                pMouseX,
+                pMouseY,
                 this.menu.entity);
         this.menu.entity.getAnimator().isInScreen = false;
     }
 
     @Override
     public void render(@NotNull GuiGraphics pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
-        this.renderBackground(pGuiGraphics);
+        this.renderBackground(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
         super.render(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
         this.renderTooltip(pGuiGraphics, pMouseX, pMouseY);
     }

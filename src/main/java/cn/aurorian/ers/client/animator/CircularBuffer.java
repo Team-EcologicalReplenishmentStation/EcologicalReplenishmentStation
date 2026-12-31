@@ -10,10 +10,16 @@ import net.minecraft.util.Mth;
  */
 public class CircularBuffer {
     private final float[] buffer;
+    private final boolean angular;
     private int index = 0;
 
     public CircularBuffer(int size) {
+        this(size, false);
+    }
+
+    public CircularBuffer(int size, boolean angular) {
         buffer = new float[size];
+        this.angular = angular;
     }
 
     public void fill(float value) {
@@ -43,10 +49,14 @@ public class CircularBuffer {
         float value1 = buffer[i - 1 & len]; // 获取前一个值
         float value2 = buffer[i & len]; // 获取当前值
 
-        return Mth.clampedLerp(value1, value2, x);
+        // Wrapping the final delta alone cannot fix interpolation through zero
+        // when consecutive samples straddle the -180/180 boundary.
+        return angular ? Mth.rotLerp(Mth.clamp(x, 0.0f, 1.0f), value1, value2)
+                : Mth.clampedLerp(value1, value2, x);
     }
 
     public float get(float x, int offset1, int offset2) {
-        return get(x, offset2) - get(x, offset1);
+        float difference = get(x, offset2) - get(x, offset1);
+        return angular ? Mth.wrapDegrees(difference) : difference;
     }
 }

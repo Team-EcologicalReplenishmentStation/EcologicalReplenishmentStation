@@ -1,10 +1,11 @@
 package cn.aurorian.ers.client;
 
+import net.neoforged.neoforge.network.PacketDistributor;
+
 import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.entity.ErsFlyableVehicle;
 import cn.aurorian.ers.entity.ErsTamableVehicle;
 import cn.aurorian.ers.init.ErsKeyBindings;
-import cn.aurorian.ers.init.ErsNetwork;
 import cn.aurorian.ers.packet.MobAttackPacket;
 import cn.aurorian.ers.packet.VehicleDivePacket;
 import cn.aurorian.ers.packet.VehicleFlightControlPacket;
@@ -13,21 +14,22 @@ import cn.aurorian.ers.util.ErsUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.client.event.ViewportEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
-@Mod.EventBusSubscriber(
+@EventBusSubscriber(
         modid = EcologicalReplenishmentStation.MODID,
-        bus = Mod.EventBusSubscriber.Bus.FORGE,
         value = Dist.CLIENT)
 public class ClientForgeListener {
     @SubscribeEvent
-    public static void onCameraSetup(ViewportEvent.ComputeCameraAngles event) {
-        MountCameraManager.setMountCameraAngles(event.getCamera());
+    public static void onMountCameraTick(ClientTickEvent.Post event) {
+        if (!EcologicalReplenishmentStation.leawindLoaded) {
+            MountCameraManager.updateMountState();
+        }
     }
 
     @SubscribeEvent
@@ -62,7 +64,7 @@ public class ClientForgeListener {
 
             if (packet != null) {
                 tamable.updateMount();
-                ErsNetwork.INSTANCE.sendToServer(packet);
+                PacketDistributor.sendToServer(packet);
             }
         }
     }
@@ -70,12 +72,12 @@ public class ClientForgeListener {
     private static boolean lastDiveState = false;
 
     @SubscribeEvent
-    public static void onDive(TickEvent.ClientTickEvent event) {
+    public static void onDive(ClientTickEvent.Post event) {
         Player player = Minecraft.getInstance().player;
         if (player != null && player.getVehicle() instanceof ErsTamableVehicle<?>) {
             boolean currentState = ErsKeyBindings.DIVE_KEY.isDown();
             if (currentState != lastDiveState) {
-                ErsNetwork.INSTANCE.sendToServer(
+                PacketDistributor.sendToServer(
                         new VehicleDivePacket(player.getVehicle().getId(), currentState));
                 lastDiveState = currentState;
             }
@@ -87,7 +89,7 @@ public class ClientForgeListener {
     private static int lastFlightVerticalInput = 0;
 
     @SubscribeEvent
-    public static void onSprint(TickEvent.ClientTickEvent event) {
+    public static void onSprint(ClientTickEvent.Post event) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && player.getVehicle() instanceof ErsTamableVehicle<?> tamable) {
             if (!tamable.isTame()) return;
@@ -105,7 +107,7 @@ public class ClientForgeListener {
                     || (triggerTime > 0 && triggerTime != 6)
                             && Minecraft.getInstance().options.keyUp.isDown();
             if (currentState != lastDiveState2) {
-                ErsNetwork.INSTANCE.sendToServer(
+                PacketDistributor.sendToServer(
                         new VehicleSprintPacket(player.getVehicle().getId(), currentState));
                 lastDiveState2 = currentState;
             }
@@ -113,7 +115,7 @@ public class ClientForgeListener {
     }
 
     @SubscribeEvent
-    public static void onFlightControl(TickEvent.ClientTickEvent event) {
+    public static void onFlightControl(ClientTickEvent.Post event) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && player.getVehicle() instanceof ErsFlyableVehicle<?> vehicle) {
             int verticalInput = 0;
@@ -125,7 +127,7 @@ public class ClientForgeListener {
             }
 
             if (verticalInput != lastFlightVerticalInput) {
-                ErsNetwork.INSTANCE.sendToServer(new VehicleFlightControlPacket(vehicle.getId(), verticalInput));
+                PacketDistributor.sendToServer(new VehicleFlightControlPacket(vehicle.getId(), verticalInput));
                 lastFlightVerticalInput = verticalInput;
             }
         } else if (lastFlightVerticalInput != 0) {

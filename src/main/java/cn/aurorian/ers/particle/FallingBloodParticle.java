@@ -5,23 +5,26 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
 
 @OnlyIn(Dist.CLIENT)
 public class FallingBloodParticle extends TextureSheetParticle {
+    private final SpriteSet sprites;
 
-    FallingBloodParticle(ClientLevel pLevel, double pX, double pY, double pZ) {
+    FallingBloodParticle(ClientLevel pLevel, double pX, double pY, double pZ, SpriteSet sprites) {
         super(pLevel, pX, pY, pZ);
+        this.sprites = sprites;
         this.quadSize *= 2.4f;
         int $$9 = (int) (32.0 / (Math.random() * 0.8 + 0.2));
         this.lifetime = (int) Math.max((float) $$9 * 0.9F, 1.0F);
         this.roll = (float) Math.random() * 6.2831855F;
+        this.setSpriteFromAge(this.sprites);
     }
 
     public @NotNull ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
 
     public float getQuadSize(float pScaleFactor) {
@@ -35,6 +38,7 @@ public class FallingBloodParticle extends TextureSheetParticle {
         if (this.age++ >= this.lifetime) {
             this.remove();
         } else {
+            this.setSpriteFromAge(this.sprites);
             this.oRoll = this.roll;
             if (this.onGround) {
                 this.oRoll = this.roll = 0.0F;
@@ -64,9 +68,7 @@ public class FallingBloodParticle extends TextureSheetParticle {
                 double pXSpeed,
                 double pYSpeed,
                 double pZSpeed) {
-            FallingBloodParticle particle = new FallingBloodParticle(pLevel, pX, pY, pZ);
-            particle.pickSprite(this.sprite);
-            return particle;
+            return new FallingBloodParticle(pLevel, pX, pY, pZ, this.sprite);
         }
     }
 }

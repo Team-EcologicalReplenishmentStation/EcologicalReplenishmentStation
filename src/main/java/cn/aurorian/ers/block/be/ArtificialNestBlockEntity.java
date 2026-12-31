@@ -5,20 +5,23 @@ import cn.aurorian.ers.entity.ErsTamable;
 import cn.aurorian.ers.init.ErsBlockEntities;
 import cn.aurorian.ers.item.egg.ErsEgg;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class ArtificialNestBlockEntity extends BlockEntity implements GeoBlockEntity {
@@ -44,11 +47,11 @@ public class ArtificialNestBlockEntity extends BlockEntity implements GeoBlockEn
         if (level.isClientSide) return;
 
         if (!entity.getEgg().isEmpty()) {
-            int hatchingTime = entity.egg.getOrCreateTag().getInt("HatchTime");
+            int hatchingTime = entity.egg.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt("HatchTime");
             if (hatchingTime > entity.hatchingTime) {
                 entity.hatchingTime = hatchingTime;
             } else {
-                entity.egg.getOrCreateTag().putInt("HatchTime", entity.hatchingTime);
+                CustomData.update(DataComponents.CUSTOM_DATA, entity.egg, tag -> tag.putInt("HatchTime", entity.hatchingTime));
             }
 
             entity.hatchingTime = entity.hatchingTime + ErsServerConfig.HATCHING_RATE.get();
@@ -58,7 +61,7 @@ public class ArtificialNestBlockEntity extends BlockEntity implements GeoBlockEn
                 entity.markUpdated();
             }
 
-            ErsEgg hatchingEgg = (ErsEgg) entity.egg.getItem();
+            ErsEgg<?> hatchingEgg = (ErsEgg<?>) entity.egg.getItem();
 
             if (entity.hatchingTime >= hatchingEgg.getHatchTime()) {
                 entity.hatchingTime = 0;
@@ -69,6 +72,7 @@ public class ArtificialNestBlockEntity extends BlockEntity implements GeoBlockEn
                 if (entity1 != null) {
                     entity1.setAgeInTicks(0);
                     entity1.updateAgeFromServer();
+                    entity1.setHealth(entity1.getMaxHealth());
                     entity1.moveTo((double) pos.getX() + 0.3, pos.getY() + 1, (double) pos.getZ() + 0.3, 0.0F, 0.0F);
                     level.playSound(
                             entity1,
@@ -97,21 +101,21 @@ public class ArtificialNestBlockEntity extends BlockEntity implements GeoBlockEn
     }
 
     @Override
-    public @NotNull CompoundTag getUpdateTag() {
-        return saveWithoutMetadata();
+    public @NotNull CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
     }
 
     @Override
-    public void load(@NotNull CompoundTag pTag) {
-        super.load(pTag);
-        this.egg = ItemStack.of(pTag.getCompound("EggItem"));
+    protected void loadAdditional(@NotNull CompoundTag pTag, HolderLookup.Provider registries) {
+        super.loadAdditional(pTag, registries);
+        this.egg = ItemStack.parseOptional(registries, pTag.getCompound("EggItem"));
         this.hatchingTime = pTag.getInt("HatchingTime");
     }
 
     @Override
-    protected void saveAdditional(@NotNull CompoundTag pTag) {
-        super.saveAdditional(pTag);
-        pTag.put("EggItem", this.egg.save(new CompoundTag()));
+    protected void saveAdditional(@NotNull CompoundTag pTag, HolderLookup.Provider registries) {
+        super.saveAdditional(pTag, registries);
+        if (!this.egg.isEmpty()) pTag.put("EggItem", this.egg.save(registries));
         pTag.putInt("HatchingTime", this.hatchingTime);
     }
 

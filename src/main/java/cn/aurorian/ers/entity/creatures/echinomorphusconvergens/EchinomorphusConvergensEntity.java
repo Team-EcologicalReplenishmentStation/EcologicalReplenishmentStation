@@ -2,10 +2,10 @@ package cn.aurorian.ers.entity.creatures.echinomorphusconvergens;
 
 import cn.aurorian.ers.client.animator.GeneralAnimator;
 import cn.aurorian.ers.entity.ErsEntity;
+import cn.aurorian.ers.entity.ErsWaterAnimal;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.SpawnVariant;
 import cn.aurorian.ers.entity.ai.movecontrol.DemersalMoveControl;
-import cn.aurorian.ers.entity.creatures.ErsWaterAnimal;
 import cn.aurorian.ers.entity.creatures.benthosuchusplanidens.BenthosuchusPlanidensPlanidensEntity;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.util.ErsUtils;
@@ -42,10 +42,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class EchinomorphusConvergensEntity extends ErsWaterAnimal
@@ -66,9 +66,9 @@ public class EchinomorphusConvergensEntity extends ErsWaterAnimal
     private final GeneralAnimator<EchinomorphusConvergensEntity> animator = new GeneralAnimator<>(this);
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(DATA_VARIANT, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_VARIANT, 0);
     }
 
     @Override
@@ -179,24 +179,23 @@ public class EchinomorphusConvergensEntity extends ErsWaterAnimal
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
             return pSpawnData;
         } else {
             RandomSource random = pLevel.getRandom();
             this.setVariant(SpawnVariant.getCommonSpawnVariant(Variant.values(), random));
         }
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     @Override
-    protected void dropCustomDeathLoot(@NotNull DamageSource pSource, int pLooting, boolean pRecentlyHit) {
+    protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel level, @NotNull DamageSource pSource, boolean pRecentlyHit) {
         if (getLastHurtByMob() instanceof BenthosuchusPlanidensPlanidensEntity) {
             ItemStack stack = new ItemStack(ErsItems.ECHINOMORPHUS_CONVERGENS_SHELL.get());
             this.spawnAtLocation(stack);
         }
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
+        super.dropCustomDeathLoot(level, pSource, pRecentlyHit);
     }
 
     public @NotNull Variant getVariant() {

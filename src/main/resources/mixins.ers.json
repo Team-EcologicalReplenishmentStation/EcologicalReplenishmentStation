@@ -2,17 +2,39 @@
   "required": true,
   "package": "cn.aurorian.ers.mixin",
   "minVersion": "0.8.5",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_21",
   "refmap": "ers.refmap.json",
+  "plugin": "cn.aurorian.ers.mixin.ErsMixinConfigPlugin",
   "mixins": [
+    "LivingEntityAccessor",
+    "MixinLivingEntity",
+    "MixinAnimalQuests",
+    "MixinKillCommand",
+    "MixinCommandEntitySelector",
+    "MixinPlayerSweepAttack",
+    "MixinPlayerEntityInteraction",
+    "MixinAbstractArrow",
+    "MixinExplosion",
+    "MixinMobMeleeAttack",
+    "MixinMeleeAttackGoal",
+    "MeleeAttackGoalAccessor",
+    "ThrownTridentAccessor",
     "MixinShapelessRecipe",
-    "alexsmobs.MixinEntityTiger",
-    "patchoulibooks.MixinPageEntity"
+    "geckolib.AnimationControllerAccessor",
+    "alexsmobs.MixinEntityTiger"
+  ],
+  "server": [
+    "geckolib.MathParserServerMixin"
   ],
   "client": [
+    "MixinClientSuggestionProvider",
+    "CameraAccessor",
+    "MixinCamera",
+    "MixinEntityRenderer",
     "MixinForgeGui",
     "MixinLocalPlayer",
-    "geckolib.FileLoaderMixin"
+    "geckolib.FileLoaderMixin",
+    "geckolib.MolangQueriesClientMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -6,12 +6,12 @@ import java.util.Optional;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
-import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 
 public class GeneralAnimator<T extends Mob & GeoAnimatable> {
-    protected final CircularBuffer yawTrail = new CircularBuffer(64); // 记录身体旋转的buffer
+    protected final CircularBuffer yawTrail = new CircularBuffer(64, true); // 记录身体旋转的buffer
     protected final CircularBuffer pitchTrail = new CircularBuffer(16);
     protected final CircularBuffer yTrail = new CircularBuffer(8);
     public boolean isInScreen;
@@ -33,16 +33,18 @@ public class GeneralAnimator<T extends Mob & GeoAnimatable> {
     public void tick() {
         if (!init) {
             init = true;
-            yawTrail.fill(-entity.yBodyRot);
+            yawTrail.fill(getAnimationYaw());
             yTrail.fill((float) entity.getY());
             pitchTrail.fill(getModelPitch(partialTicks));
         }
 
-        if (entity.isPassenger()) return;
-
-        yawTrail.update(-entity.yBodyRot);
+        yawTrail.update(getAnimationYaw());
         yTrail.update((float) entity.getY());
         pitchTrail.update(getModelPitch(partialTicks));
+    }
+
+    protected float getAnimationYaw() {
+        return -entity.yBodyRot;
     }
 
     /*

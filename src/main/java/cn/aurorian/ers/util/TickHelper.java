@@ -3,9 +3,10 @@ package cn.aurorian.ers.util;
 import java.util.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
 /**
  * 游戏刻辅助工具类。
@@ -25,7 +26,7 @@ import net.minecraftforge.fml.common.Mod;
  * @author mlus
  * @version 1.2.0-alpha
  */
-@Mod.EventBusSubscriber
+@EventBusSubscriber
 public class TickHelper {
     /** 存储待执行任务的映射表，键为游戏刻编号，值为任务列表 */
     private static final Map<Integer, List<Runnable>> tickTasks = new HashMap<>();
@@ -72,12 +73,12 @@ public class TickHelper {
      * @param event 等级游戏刻事件
      */
     @SubscribeEvent
-    static void runTasks(TickEvent.LevelTickEvent event) {
-        if (event.level instanceof ServerLevel
+    static void runTasks(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel
                 && tickTimerFsr == 0
-                && tickTasks.containsKey(event.level.getServer().getTickCount())) {
-            tickTasks.get(event.level.getServer().getTickCount()).forEach(Runnable::run);
-            tickTasks.remove(event.level.getServer().getTickCount());
+                && tickTasks.containsKey(event.getLevel().getServer().getTickCount())) {
+            tickTasks.get(event.getLevel().getServer().getTickCount()).forEach(Runnable::run);
+            tickTasks.remove(event.getLevel().getServer().getTickCount());
 
             tickTimerFsr += 3;
         } else if (tickTimerFsr > 0) tickTimerFsr--;

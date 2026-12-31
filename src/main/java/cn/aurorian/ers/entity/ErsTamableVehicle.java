@@ -1,9 +1,12 @@
 package cn.aurorian.ers.entity;
 
+import cn.aurorian.ers.api.hitbox.AttackHit;
 import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.client.ErsDataTickets;
 import cn.aurorian.ers.client.MountCameraManager;
-import cn.aurorian.ers.init.ErsNetwork;
+import cn.aurorian.ers.client.animator.OverlayAnimatedEntity;
+import cn.aurorian.ers.client.animator.OverlayAnimationTrigger;
+import cn.aurorian.ers.entity.ai.goal.HighGroundRetreatGoal;
 import cn.aurorian.ers.init.ErsSerializers;
 import cn.aurorian.ers.item.equipment.MountEquipment;
 import cn.aurorian.ers.packet.MobPositionRiderPacket;
@@ -18,9 +21,9 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerListener;
 import net.minecraft.world.SimpleContainer;
@@ -40,22 +43,22 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
-import superlord.prehistoricfauna.init.PFBlocks;
 
 public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends ErsTamable<T>
-        implements ContainerListener {
+        implements ContainerListener, OverlayAnimatedEntity {
     protected ErsTamableVehicle(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
         stableHead = false;
+        this.overlayAnimationTrigger = new OverlayAnimationTrigger(this, OVERLAY_ANIM_TRIGGER_ID, OVERLAY_ANIM_KEY);
     }
 
     private static final EntityDataAccessor<MobRotDirection> ROT_DIRECTION =
@@ -100,13 +103,51 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
     private static final EntityDataAccessor<Boolean> IS_MOVING =
             SynchedEntityData.defineId(ErsTamableVehicle.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Integer> OVERLAY_ANIM_TRIGGER_ID =
+            SynchedEntityData.defineId(ErsTamableVehicle.class, EntityDataSerializers.INT);
+
+    private static final EntityDataAccessor<String> OVERLAY_ANIM_KEY =
+            SynchedEntityData.defineId(ErsTamableVehicle.class, EntityDataSerializers.STRING);
+
     protected float rideSpeed;
+    private int shoreClimbUntil;
+    private double shoreClimbLimit;
+
+    private Vec3 previousMovementSyncPosition;
 
     public ErsTamableVehicle<?> leader;
 
     protected SimpleContainer inventory;
 
     protected boolean stableHead;
+
+    private OverlayAnimationTrigger overlayAnimationTrigger;
+
+    // Initialized by registerGoals during superclass construction.
+    private @Nullable HighGroundRetreatGoal highGroundRetreat;
+
+    protected final void registerHighGroundRetreat() {
+        highGroundRetreat = new HighGroundRetreatGoal(this);
+        goalSelector.addGoal(0, highGroundRetreat);
+    }
+
+    public final boolean isRetreatingFromHighGround() {
+        return highGroundRetreat != null && highGroundRetreat.isRetreating();
+    }
+
+    public final void onPlayerDamaged(Player player) {
+        if (highGroundRetreat != null) highGroundRetreat.recordHit(player);
+    }
+
+    @Override
+    public boolean canAttack(@NotNull LivingEntity target) {
+        return super.canAttack(target) && (highGroundRetreat == null || !highGroundRetreat.avoids(target));
+    }
+
+    private MobRotDirection lastSentTurn;
+    private Vec3 lastNavigationRecoveryPosition;
+    private int navigationStuckTicks;
+
 
     public MobRotDirection getRotDirection() {
         return entityData.get(ROT_DIRECTION);
@@ -117,8 +158,14 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
     }
 
     public void setRotDirection(MobRotDirection rotDirection, boolean sync) {
-        entityData.set(ROT_DIRECTION, rotDirection);
-        if (sync) ErsNetwork.INSTANCE.sendToServer(new MobTurnPacket(this.getId(), rotDirection));
+        // Each direction/size pair is interned. Entity data also syncs to new trackers.
+        boolean changed = getRotDirection() != rotDirection;
+        if (changed) entityData.set(ROT_DIRECTION, rotDirection);
+        if (sync && level().isClientSide && isControlledByLocalInstance()
+                && (changed || lastSentTurn != rotDirection)) {
+            PacketDistributor.sendToServer(new MobTurnPacket(this.getId(), rotDirection));
+            lastSentTurn = rotDirection;
+        }
     }
 
     public void onDiveKeyUpdate(boolean pressed) {
@@ -149,6 +196,14 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
 
     public void setStableHead(boolean stableHead) {
         this.stableHead = stableHead;
+    }
+
+    public double getThirdPersonCameraDistance(boolean isBackView) {
+        return 7.0;
+    }
+
+    public double getThirdPersonCameraVerticalOffset(boolean isBackView) {
+        return isBackView ? 4.0 : 3.5;
     }
 
     public boolean canBeElite() {
@@ -224,22 +279,24 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(ROT_DIRECTION, MobRotDirection.of(MobRotDirection.RotDirection.NONE, false));
-        this.entityData.define(IS_DIVING, false);
-        this.entityData.define(SWIM_STATE, 0);
-        this.entityData.define(DATA_VARIANT, 0);
-        this.entityData.define(STAMINA, 100f);
-        this.entityData.define(DATA_SADDLED, false);
-        this.entityData.define(CAN_BE_ELITE, false);
-        this.entityData.define(ELITE, false);
-        this.entityData.define(MATURE, false);
-        this.entityData.define(RENDER_SIZE, 1.0f);
-        this.entityData.define(BLOODY, false);
-        this.entityData.define(ARMORED, false);
-        this.entityData.define(RIDER_POS, BlockPos.ZERO);
-        this.entityData.define(IS_MOVING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ROT_DIRECTION, MobRotDirection.of(MobRotDirection.RotDirection.NONE, false));
+        builder.define(IS_DIVING, false);
+        builder.define(SWIM_STATE, 0);
+        builder.define(DATA_VARIANT, 0);
+        builder.define(STAMINA, 100f);
+        builder.define(DATA_SADDLED, false);
+        builder.define(CAN_BE_ELITE, false);
+        builder.define(ELITE, false);
+        builder.define(MATURE, false);
+        builder.define(RENDER_SIZE, 1.0f);
+        builder.define(BLOODY, false);
+        builder.define(ARMORED, false);
+        builder.define(RIDER_POS, BlockPos.ZERO);
+        builder.define(IS_MOVING, false);
+        builder.define(OVERLAY_ANIM_TRIGGER_ID, 0);
+        builder.define(OVERLAY_ANIM_KEY, "");
     }
 
     @Override
@@ -248,49 +305,132 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
         if (RENDER_SIZE.equals(key) || ELITE.equals(key) || MATURE.equals(key)) {
             this.refreshDimensions();
         }
+        if (OVERLAY_ANIM_TRIGGER_ID.equals(key) && level().isClientSide) {
+            overlayAnimationTrigger.onTriggerSynced(entityData.get(OVERLAY_ANIM_TRIGGER_ID));
+        }
+    }
+
+    @Override
+    public EntityDataAccessor<Integer> getOverlayAnimTriggerId() {
+        return OVERLAY_ANIM_TRIGGER_ID;
+    }
+
+    @Override
+    public OverlayAnimationTrigger getOverlayAnimationTrigger() {
+        return overlayAnimationTrigger;
+    }
+
+    @Override
+    public void triggerOverlayAnimation() {
+        overlayAnimationTrigger.trigger();
+    }
+
+    /**
+     * 触发指定key的叠加动画
+     */
+    public void triggerOverlayAnimation(String animationKey) {
+        if (!this.level().isClientSide) {
+            this.entityData.set(OVERLAY_ANIM_KEY, animationKey);
+            this.overlayAnimationTrigger.trigger(animationKey);
+        }
+    }
+
+    @Override
+    public Object getOverlayAnimator() {
+        return null;
+    }
+
+    private int swimAnimationTicks;
+    private boolean waterBottomWalking;
+
+    protected boolean shouldPlaySwimAnimation() {
+        return isInWater() && !isTouchingWaterBottom() && !waterBottomWalking && swimAnimationTicks >= 5;
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!this.level().isClientSide) {
-            tickStamina(WATER_ANIMAL, RECOVER_WHEN_WALK);
+        if (level().isClientSide) {
+            tickClientAnimations();
+            return;
+        }
 
-            ErsNetwork.INSTANCE.send(
-                    PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> this),
-                    new MobTurnPacket(this.getId(), getRotDirection()));
-
-            if (isBloody()) {
-                if (tickCount - getLastHurtMobTimestamp() > 2400 || isInWater()) {
-                    setBloody(false);
-                }
-            }
-
-            for (int i = 1; i <= 3; i++) {
-                if (i > getInventorySize()) return;
-
-                ItemStack itemStack = this.inventory.getItem(i);
-                if (!itemStack.isEmpty()) {
-                    if (itemStack.getItem() instanceof MountEquipment equipment) {
-                        equipment.tickEquip(itemStack, this);
-                    }
-
-                    if (itemStack.is(Items.TURTLE_HELMET)) {
-                        if (this.getControllingPassenger() != null) {
-                            turtleHelmetTick();
-                        }
-                    }
-                }
-            }
-
-            setIsMoving(rideSpeed > 0 && isVehicle());
-        } else this.getAnimator().tick();
+        syncRiddenMovement();
+        tickNavigationRecovery();
+        tickStamina(WATER_ANIMAL, RECOVER_WHEN_WALK);
+        if (isBloody() && (tickCount - getLastHurtMobTimestamp() > 2400 || isInWater())) {
+            setBloody(false);
+        }
+        tickMountEquipment();
     }
 
-    private void turtleHelmetTick() {
-        if (!this.getControllingPassenger().isEyeInFluid(FluidTags.WATER)) {
-            this.getControllingPassenger()
-                    .addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 200, 0, false, false, true));
+    private void tickClientAnimations() {
+        // Keep the walking animation while descending a single underwater block.
+        // Only retain an existing walking state; nearby swimmers remain swimmers.
+        if (!isInWater()) {
+            waterBottomWalking = onGround();
+        } else if (isTouchingWaterBottom()) {
+            waterBottomWalking = true;
+        } else if (getDeltaMovement().y > 0 || !hasWaterBottomSupport(1.05)) {
+            waterBottomWalking = false;
+        }
+        // Ignore brief gaps while walking into water or over steps.
+        swimAnimationTicks = isInWater() && !waterBottomWalking ? Math.min(swimAnimationTicks + 1, 5) : 0;
+        overlayAnimationTrigger.tick();
+        getAnimator().tick();
+    }
+
+    private void syncRiddenMovement() {
+        // Rider movement arrives in vehicle packets, outside server travel().
+        Vec3 position = this.position();
+        setIsMoving(this.isVehicle()
+                && this.previousMovementSyncPosition != null
+                && ErsUtils.isMoving(
+                        position.x - this.previousMovementSyncPosition.x,
+                        position.z - this.previousMovementSyncPosition.z));
+        this.previousMovementSyncPosition = position;
+    }
+
+    /**
+     * Stops a path that has made no progress, then applies a small side-step if it remains blocked.
+     * Behaviors will re-submit their target on the next update.
+     */
+    private void tickNavigationRecovery() {
+        if (isVehicle() || isRetreatingFromHighGround() || isRestingForSleep() || (!getAttackState().isEmpty() && !getAttackState().getType().canMove())
+                || !getNavigation().isInProgress()) {
+            navigationStuckTicks = 0;
+            lastNavigationRecoveryPosition = position();
+            return;
+        }
+        Vec3 current = position();
+        if (lastNavigationRecoveryPosition == null || current.distanceToSqr(lastNavigationRecoveryPosition) >= 0.04D) {
+            navigationStuckTicks = 0;
+        } else if (++navigationStuckTicks == 40) {
+            getNavigation().stop();
+            double angle = getRandom().nextDouble() * Math.PI * 2.0D;
+            Vec3 offset = new Vec3(Math.cos(angle) * Math.max(0.6D, getBbWidth()),
+                    0.0D, Math.sin(angle) * Math.max(0.6D, getBbWidth()));
+            if (level().noCollision(this, getBoundingBox().move(offset))) {
+                moveTo(current.x + offset.x, current.y, current.z + offset.z, getYRot(), getXRot());
+            }
+            navigationStuckTicks = 0;
+        }
+        lastNavigationRecoveryPosition = current;
+    }
+
+    private void tickMountEquipment() {
+        for (int slot = 1; slot <= 3 && slot <= getInventorySize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty()) continue;
+            if (stack.getItem() instanceof MountEquipment equipment) {
+                equipment.tickEquip(stack, this);
+            }
+            if (stack.is(Items.TURTLE_HELMET)) {
+                LivingEntity rider = getControllingPassenger();
+                if (rider != null && !rider.isEyeInFluid(FluidTags.WATER)) {
+                    rider.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 200, 0, false, false, true));
+                }
+            }
         }
     }
 
@@ -332,19 +472,23 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
                 if (!recoverWhenWalk && rideSpeed != 0) return;
 
                 staminaCount++;
-                if (staminaCount > 40) this.setStamina(this.getStamina() + RECOVER);
+                if (staminaCount > 40) this.setStamina(this.getStamina() + getStaminaRecovery(RECOVER));
             }
         } else {
             staminaCount++;
             if (staminaCount > 40) {
-                this.setStamina(this.getStamina() + RECOVER);
-                if (getCommand() == 1) this.setStamina(this.getStamina() + 0.4f);
+                this.setStamina(this.getStamina() + getStaminaRecovery(RECOVER));
+                if (getCommand() == 1) this.setStamina(this.getStamina() + getStaminaRecovery(0.4f));
             }
         }
 
         if (getStamina() <= 0) {
             setStamina(0);
         }
+    }
+
+    protected float getStaminaRecovery(float recovery) {
+        return recovery;
     }
 
     /**
@@ -381,7 +525,7 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
         if (this.getInventory() == null) return;
         for (int slot = 5; slot <= 7; slot++) {
             if (!this.getInventory().getItem(slot).isEmpty()) {
-                this.getInventory().getItem(slot).shrink(1);
+                this.getInventory().removeItem(slot, 1);
                 this.feed(10);
                 this.heal(10);
                 break;
@@ -454,8 +598,6 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
         super.addAdditionalSaveData(compound);
         compound.putInt("Variant", getVariantId());
         compound.putFloat("Stamina", getStamina());
-        compound.putBoolean("saddled", this.isSaddled());
-        compound.putBoolean("Armored", isArmored());
         if (doAgeTick()) {
             compound.putBoolean("Elite", this.isElite());
             compound.putBoolean("CanBeElite", this.canBeElite());
@@ -463,14 +605,19 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
             compound.putFloat("RenderSize", this.getRenderSize());
         }
 
+        saveMountInventory(compound);
+    }
+
+    public void saveMountInventory(CompoundTag compound) {
+        compound.putBoolean("saddled", isSaddled());
+        compound.putBoolean("Armored", isArmored());
         if (this.inventory != null) {
             ListTag itemsList = new ListTag();
             for (int i = 0; i < this.inventory.getContainerSize(); i++) {
                 ItemStack stack = this.inventory.getItem(i);
                 if (!stack.isEmpty()) {
-                    CompoundTag itemTag = new CompoundTag();
+                    CompoundTag itemTag = (CompoundTag) stack.save(registryAccess());
                     itemTag.putInt("Slot", i);
-                    stack.save(itemTag);
                     itemsList.add(itemTag);
                 }
             }
@@ -491,13 +638,17 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
             this.setMature(compoundTag.getBoolean("Mature"));
             this.setRenderSize(compoundTag.getFloat("RenderSize"));
         }
+        loadMountInventory(compoundTag);
+    }
+
+    public void loadMountInventory(CompoundTag compoundTag) {
         if (this.inventory != null) {
             this.inventory.clearContent();
             ListTag itemsList = compoundTag.getList("Items", 10);
             for (int i = 0; i < itemsList.size(); i++) {
                 CompoundTag itemTag = itemsList.getCompound(i);
                 int slot = itemTag.getInt("Slot");
-                ItemStack stack = ItemStack.of(itemTag);
+                ItemStack stack = ItemStack.parseOptional(registryAccess(), itemTag);
                 if (!stack.isEmpty() && slot >= 0 && slot < this.inventory.getContainerSize()) {
                     this.inventory.setItem(slot, stack);
                 }
@@ -595,12 +746,17 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
     @Override
     protected void removePassenger(@NotNull Entity passenger) {
         super.removePassenger(passenger);
+        lastSentTurn = null;
 
         if (!this.level().isClientSide)
             TickHelper.tickLater(
                     this.level(),
                     2,
-                    () -> this.setRotDirection(MobRotDirection.of(MobRotDirection.RotDirection.NONE, false)));
+                    () -> {
+                        if (getControllingPassenger() == null) {
+                            setRotDirection(MobRotDirection.of(MobRotDirection.RotDirection.NONE, false));
+                        }
+                    });
 
         this.setSprinting(false);
         if (passenger instanceof Player player
@@ -619,7 +775,12 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
 
     @Override
     public boolean isMoving() {
-        return super.isMoving() || isMovingFlag();
+        if (this.level().isClientSide
+                && this.getControllingPassenger() instanceof Player
+                && !this.isControlledByLocalInstance()) {
+            return isMovingFlag();
+        }
+        return super.isMoving();
     }
 
     @Override
@@ -632,7 +793,7 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
                         this.getX() + vector3d.x,
                         this.getY() + vector3d.y - 0.5f,
                         this.getZ() + vector3d.z);
-                ErsNetwork.INSTANCE.sendToServer(new MobPositionRiderPacket(
+                PacketDistributor.sendToServer(new MobPositionRiderPacket(
                         getId(), new Vector3f((float) vector3d.x, (float) vector3d.y, (float) vector3d.z)));
             }
         } else {
@@ -710,8 +871,14 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
         return 1;
     }
 
+    private static final ResourceLocation NELUMBO_STEM =
+            ResourceLocation.fromNamespaceAndPath("prehistoricfauna", "nelumbo_stem");
+
     protected void breakBlock() {
-        if (ForgeEventFactory.getMobGriefingEvent(this.level(), this) && isSprinting()) {
+        if (isSprinting() && EventHooks.canEntityGrief(this.level(), this)) {
+            var stem = EcologicalReplenishmentStation.PrehistoricFaunaLoaded
+                    ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(NELUMBO_STEM).orElse(null)
+                    : null;
             final int bounds = 1;
             final int yMinus = calculateDownY();
             BlockPos.betweenClosedStream(
@@ -723,13 +890,11 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
                             (int) Math.floor(this.getBoundingBox().maxZ) + bounds)
                     .forEach(pos -> {
                         final BlockState state = level().getBlockState(pos);
-                        boolean prehistoricCompat = EcologicalReplenishmentStation.PrehistoricFaunaLoaded
-                                && state.is(PFBlocks.NELUMBO_STEM.get());
                         if (state.is(Blocks.LILY_PAD)
                                 || state.is(BlockTags.LEAVES)
                                 || state.is(Blocks.MANGROVE_ROOTS)
                                 || state.is(Blocks.COBWEB)
-                                || prehistoricCompat) {
+                                || (stem != null && state.is(stem))) {
                             this.setDeltaMovement(this.getDeltaMovement().multiply(0.8F, 1, 0.8F));
                             if (!level().isClientSide) {
                                 level().destroyBlock(pos, false);
@@ -740,7 +905,7 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
     }
 
     public void breakWood() {
-        if (ForgeEventFactory.getMobGriefingEvent(this.level(), this)) {
+        if (EventHooks.canEntityGrief(this.level(), this)) {
             final int bounds = 2;
             final int yMinus = calculateDownY();
             BlockPos.betweenClosedStream(
@@ -766,39 +931,41 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
 
         AABB aabb = new AABB(center.subtract(hurtSize, 1, hurtSize), center.add(hurtSize, 1, hurtSize));
 
-        for (LivingEntity living :
-                level().getEntitiesOfClass(LivingEntity.class, aabb, EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
-
-            if (!living.is(this)
-                    && living.getVehicle() != this
+        for (AttackHit hit : AttackHit.findWithinRadius(this, aabb, center, hurtSize,
+                EntitySelector.NO_CREATIVE_OR_SPECTATOR)) {
+            LivingEntity living = hit.target();
+            if (living.getVehicle() != this
                     && !this.isAlliedTo(living)
-                    && living.getType() != this.getType()
-                    && living.distanceToSqr(center) <= hurtSize * hurtSize) {
-
-                stompDamage(damage, living);
+                    && living.getType() != this.getType()) {
+                if (hit.hitbox() == living) {
+                    stompDamage(damage, living);
+                } else if (hit.hurt(damageSources().mobAttack(this), damage)) {
+                    onStompDamage(living);
+                }
             }
         }
     }
 
     protected void stompDamage(float damage, LivingEntity living) {
-        if (living.hurt(this.damageSources().mobAttack(this), damage)) {
+        if (living.hurt(damageSources().mobAttack(this), damage)) onStompDamage(living);
+    }
 
-            Vec3 vec31 = (new Vec3(this.getX() - living.getX(), 0.0D, this.getZ() - living.getZ()))
-                    .normalize()
-                    .scale(0.5F);
+    protected void onStompDamage(LivingEntity living) {
+        Vec3 vec31 = (new Vec3(this.getX() - living.getX(), 0.0D, this.getZ() - living.getZ()))
+                .normalize()
+                .scale(0.5F);
 
-            living.setDeltaMovement(
-                    living.getDeltaMovement().x / 2.0D - vec31.x,
-                    living.onGround()
-                            ? Math.min(0.4D, living.getDeltaMovement().y / 2.0D + (double) 0.5F)
-                            : living.getDeltaMovement().y,
-                    living.getDeltaMovement().z / 2.0D - vec31.z);
-        }
+        living.setDeltaMovement(
+                living.getDeltaMovement().x / 2.0D - vec31.x,
+                living.onGround()
+                        ? Math.min(0.4D, living.getDeltaMovement().y / 2.0D + (double) 0.5F)
+                        : living.getDeltaMovement().y,
+                living.getDeltaMovement().z / 2.0D - vec31.z);
     }
 
     @Override
     public boolean causeFallDamage(float pFallDistance, float pMultiplier, @NotNull DamageSource pSource) {
-        float[] ret = ForgeHooks.onLivingFall(this, pFallDistance, pMultiplier);
+        float[] ret = CommonHooks.onLivingFall(this, pFallDistance, pMultiplier);
         if (ret == null) {
             return false;
         } else {
@@ -817,10 +984,10 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
     }
 
     @Override
-    protected void dropCustomDeathLoot(@NotNull DamageSource pSource, int pLooting, boolean pRecentlyHit) {
+    protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel level, @NotNull DamageSource pSource, boolean pRecentlyHit) {
         if (isSoul()) return;
 
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
+        super.dropCustomDeathLoot(level, pSource, pRecentlyHit);
 
         if (this.inventory != null) {
             for (int i = 0; i < this.inventory.getContainerSize(); i++) {
@@ -831,14 +998,98 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
         }
     }
 
+    @Override
+    public void move(@NotNull MoverType type, @NotNull Vec3 movement) {
+        if (!level().isClientSide
+                && type == MoverType.PLAYER
+                && getControllingPassenger() instanceof Player
+                && !onGround()
+                && canRecoverRiddenStepSupport()
+                && movement.horizontalDistanceSqr() > 0.0
+                && movement.y > 0.0
+                && movement.y <= maxUpStep()) {
+            // Stepping can clear onGround. Vehicle packet validation subtracts
+            // 1e-6 from Y, leaving an uphill packet just below the next step top.
+            // Restore step eligibility only with collision support at the feet;
+            // super.move still resolves the entire movement against collisions.
+            AABB bounds = getBoundingBox();
+            AABB support = new AABB(
+                    bounds.minX + 0.001, bounds.minY - 1.0E-5, bounds.minZ + 0.001,
+                    bounds.maxX - 0.001, bounds.minY, bounds.maxZ - 0.001);
+            if (level().getBlockCollisions(this, support).iterator().hasNext()) {
+                setOnGround(true);
+            }
+        }
+        if (type == MoverType.SELF && isControlledByLocalInstance()) {
+            movement = getShoreClimbMovement(movement);
+        }
+        super.move(type, movement);
+    }
+
+    private Vec3 getShoreClimbMovement(Vec3 movement) {
+        if (!horizontalCollision || !(getControllingPassenger() instanceof Player rider)
+                || rider.zza <= 0 || rideSpeed <= 0 || isDiving()
+                || (!getAttackState().isEmpty() && !getAttackState().getType().canMove())) {
+            shoreClimbUntil = 0;
+            return movement;
+        }
+
+        // Keep climbing briefly after the feet leave the water, up to a one-block bank.
+        if (isInWater()) {
+            shoreClimbLimit = getY() + getFluidTypeHeight(NeoForgeMod.WATER_TYPE.value()) + 1.25D;
+            shoreClimbUntil = tickCount + 5;
+        } else if (tickCount >= shoreClimbUntil || onGround()) {
+            return movement;
+        }
+
+        double lift = Math.min(0.36D, shoreClimbLimit - getY());
+        if (lift <= 0 || !level().noCollision(this, getBoundingBox().expandTowards(0, lift, 0))) {
+            shoreClimbUntil = 0;
+            return movement;
+        }
+
+        // A wall cancels horizontal velocity. Move onto the lip in the same step that clears it.
+        Vec3 forward = Vec3.directionFromRotation(0, getYRot());
+        double push = Math.max(0.0D, 0.16D - movement.dot(forward));
+        return new Vec3(movement.x + forward.x * push, Math.max(movement.y, lift),
+                movement.z + forward.z * push);
+    }
+
+    protected boolean canRecoverRiddenStepSupport() {
+        return !isInFluidType() && !isNoGravity() && getAttackState().isEmpty();
+    }
+
+    public void tickStableHead() {
+        float pitch = this.getAnimator().getModelPitch(this.getAnimator().getPartialTick());
+        if (this.isInWater()) {
+            setStableHead(pitch < 20);
+        } else if (this.onGround()) {
+            setStableHead(true);
+        } else if (isFalling()) {
+            setStableHead(false);
+        }
+    }
+
+    @Override
+    protected boolean isAffectedByFluids() {
+        // Walking on the bottom uses land acceleration and block friction,
+        // including the normal ridden walking/sprinting speed and braking.
+        if (isInWater() && onGround()) return false;
+        return super.isAffectedByFluids();
+    }
+
+    @Override
     protected void waterAiStep(float waterHeight) {
         if (isInWater()) {
-            this.setNoGravity(true);
-            if (this.level().getBlockState(this.getOnPos()).isSolidRender(this.level(), this.getOnPos())) {
-                this.setNoGravity(false);
-            }
+            // Stepping up can clear onGround even while the feet are supported.
+            // Check collision shapes so partial blocks also count as the bottom.
+            boolean touchingBottom = isTouchingWaterBottom();
+            this.setNoGravity(!touchingBottom);
 
-            if (this.getControllingPassenger() != null && this.onGround() && getSwimState() != 3 && !isDiving()) {
+            // Depth control would pull the mount back down before its feet clear the bank.
+            if (tickCount < shoreClimbUntil) return;
+
+            if (this.getControllingPassenger() != null && touchingBottom && getSwimState() != 3 && !isDiving()) {
                 setSwimState(0);
                 Vec3 delta = this.getDeltaMovement();
                 if (delta.y > 0) {
@@ -847,26 +1098,15 @@ public abstract class ErsTamableVehicle<T extends ErsTamableVehicle<?>> extends 
                 return;
             }
 
-            if (!onGround() && getSwimState() == 0) {
+            if (!touchingBottom && getSwimState() == 0) {
                 if (wasEyeInWater) setSwimState(2);
                 else setSwimState(1);
             }
 
-            float bbHeight = this.getBbHeight();
-            float maxStableHeight = bbHeight * 0.65f;
-            float effectiveWaterHeight = Math.min(waterHeight, maxStableHeight);
-
-            if (wasEyeInWater
-                    && getSwimState() == 1
-                    && !(this.level().getBlockState(this.getOnPos()).isSolidRender(this.level(), this.getOnPos()))) {
+            if (wasEyeInWater && getSwimState() == 1 && !touchingBottom) {
                 this.setDeltaMovement(this.getDeltaMovement().add(0, 0.01, 0));
             } else if (getSwimState() != 3) {
-                float fluidHeight = (float) getFluidTypeHeight(ForgeMod.WATER_TYPE.get());
-                float depthDelta = effectiveWaterHeight - fluidHeight;
-                if (depthDelta > 0) {
-                    float sinkSpeed = -0.06f - 0.48f * Mth.clamp(depthDelta / effectiveWaterHeight, 0.0f, 1.0f);
-                    this.setDeltaMovement(this.getDeltaMovement().add(0, sinkSpeed, 0));
-                }
+                this.adjustWaterDepth(waterHeight);
             }
         } else {
             this.setNoGravity(false);

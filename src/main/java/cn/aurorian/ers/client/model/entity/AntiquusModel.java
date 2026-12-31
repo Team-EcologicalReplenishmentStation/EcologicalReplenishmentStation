@@ -2,9 +2,7 @@ package cn.aurorian.ers.client.model.entity;
 
 import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus.EosuchosaurusAntiquusEntity;
-import cn.aurorian.ers.molang.ErsMolang;
 import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.core.molang.MolangParser;
 
 public class AntiquusModel extends ErsModel<EosuchosaurusAntiquusEntity> {
     @Override
@@ -34,17 +32,4 @@ public class AntiquusModel extends ErsModel<EosuchosaurusAntiquusEntity> {
         return super.getAnimationResource(entity);
     }
 
-    @Override
-    public void applyMolangQueries(EosuchosaurusAntiquusEntity animatable, double animTime) {
-        super.applyMolangQueries(animatable, animTime);
-        MolangParser parser = MolangParser.INSTANCE;
-        if (animatable.getRotDirection().isNone()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 0);
-        } else if (animatable.getRotDirection().isRight()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 60);
-
-        } else if (animatable.getRotDirection().isLeft()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> -60);
-        }
-    }
 }

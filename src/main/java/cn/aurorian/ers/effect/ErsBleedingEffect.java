@@ -8,8 +8,6 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
-import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
@@ -22,31 +20,41 @@ public class ErsBleedingEffect extends MobEffect {
     }
 
     @Override
-    public void applyEffectTick(@NotNull LivingEntity pLivingEntity, int pAmplifier) {
-        if (pLivingEntity.getMobType().equals(MobType.UNDEAD)) {
-            pLivingEntity.removeEffect(this);
-            return;
+    public boolean applyEffectTick(@NotNull LivingEntity pLivingEntity, int pAmplifier) {
+        if (pLivingEntity.level().isClientSide) return true;
+
+        if (pLivingEntity.getType().is(net.minecraft.tags.EntityTypeTags.UNDEAD)) {
+            pLivingEntity.removeEffect(ErsMobEffects.BLEEDING);
+            return true;
         }
 
-        Vec3 currentPosition = new Vec3(
-                pLivingEntity.position().x(),
-                pLivingEntity.position().y(),
-                pLivingEntity.position().z());
+        MobEffectInstance instance = pLivingEntity.getEffect(ErsMobEffects.BLEEDING);
+        if (instance == null) return true;
+
+        Vec3 currentPosition = pLivingEntity.position();
         Vec3 previousPosition = previousPositions.get(pLivingEntity);
 
-        if (still.get(pLivingEntity) != null && still.get(pLivingEntity)) {
+        if (Boolean.TRUE.equals(still.get(pLivingEntity))) {
             still.put(pLivingEntity, false);
-            MobEffectInstance instance = pLivingEntity.getEffect(this);
-            int amp = instance.getAmplifier();
-            pLivingEntity.removeEffect(this);
-            if (amp != 0) {
-                pLivingEntity.addEffect(
-                        new MobEffectInstance(this, instance.getDuration(), amp - 1, false, false, true));
+            if (pAmplifier == 0) {
+                if (pLivingEntity.removeEffect(ErsMobEffects.BLEEDING)) {
+                    previousPositions.remove(pLivingEntity);
+                    still.remove(pLivingEntity);
+                    return true;
+                }
+            } else {
+                // The original instance will be ticked down after this callback.
+                int remainingDuration = instance.isInfiniteDuration() ? instance.getDuration() : instance.getDuration() - 1;
+                pLivingEntity.forceAddEffect(
+                        new MobEffectInstance(ErsMobEffects.BLEEDING, remainingDuration, pAmplifier - 1,
+                                instance.isAmbient(), instance.isVisible(), instance.showIcon()), null);
+                instance = pLivingEntity.getEffect(ErsMobEffects.BLEEDING);
+                if (instance == null) return true;
             }
         }
 
         float modifier = 1f;
-        if (!previousPositions.isEmpty() && previousPosition != null && previousPosition.equals(currentPosition)) {
+        if (currentPosition.equals(previousPosition)) {
             modifier = 0.5f;
             still.put(pLivingEntity, true);
         } else {
@@ -56,21 +64,14 @@ public class ErsBleedingEffect extends MobEffect {
 
         pLivingEntity.hurt(
                 ErsDamageSource.getDamageSource(pLivingEntity.level(), ErsDamageSource.DIE_OF_BLEED),
-                pLivingEntity.getMaxHealth() * 0.01f * (pAmplifier + 1) * modifier);
+                pLivingEntity.getMaxHealth() * 0.01f * (instance.getAmplifier() + 1) * modifier);
 
         previousPositions.put(pLivingEntity, currentPosition);
+        return true;
     }
 
     @Override
-    public void removeAttributeModifiers(
-            @NotNull LivingEntity pLivingEntity, @NotNull AttributeMap pAttributeMap, int pAmplifier) {
-        super.removeAttributeModifiers(pLivingEntity, pAttributeMap, pAmplifier);
-        previousPositions.remove(pLivingEntity);
-        still.remove(pLivingEntity);
-    }
-
-    @Override
-    public boolean isDurationEffectTick(int pDuration, int pAmplifier) {
+    public boolean shouldApplyEffectTickThisTick(int pDuration, int pAmplifier) {
         return pDuration > 0 && pDuration % 120 == 0;
     }
 
@@ -81,42 +82,38 @@ public class ErsBleedingEffect extends MobEffect {
     public static void giveBleedingEffect(LivingEntity target, int step, int maxAmp) {
         if (target.level().isClientSide) return;
 
-        if (target.isDeadOrDying() || target.getMobType().equals(MobType.UNDEAD)) {
+        if (target.isDeadOrDying() || target.getType().is(net.minecraft.tags.EntityTypeTags.UNDEAD)) {
             return;
         }
 
-        MobEffectInstance instance = target.getEffect(ErsMobEffects.BLEEDING.get());
+        MobEffectInstance instance = target.getEffect(ErsMobEffects.BLEEDING);
         if (instance == null) {
-            target.addEffect(new MobEffectInstance(ErsMobEffects.BLEEDING.get(), 1200, 0, false, false, true));
+            previousPositions.remove(target);
+            still.remove(target);
+            target.addEffect(new MobEffectInstance(ErsMobEffects.BLEEDING, 1200, 0, false, false, true));
         } else {
-            int currentAmp = instance.getAmplifier();
-            if (currentAmp + step < maxAmp) {
-                instance.update(new MobEffectInstance(
-                        ErsMobEffects.BLEEDING.get(), 1200, currentAmp + step, false, false, true));
-                previousPositions.remove(target);
-            } else {
-                instance.update(new MobEffectInstance(ErsMobEffects.BLEEDING.get(), 1200, maxAmp, false, false, true));
-                previousPositions.remove(target);
-            }
+            int amplifier = Math.min(instance.getAmplifier() + step, maxAmp);
+            target.addEffect(new MobEffectInstance(ErsMobEffects.BLEEDING, 1200, amplifier, false, false, true));
+            previousPositions.remove(target);
         }
     }
 
     public static void removeBleedingEffect(LivingEntity target) {
-        if (target == null || target.isDeadOrDying()) {
+        if (target == null || target.level().isClientSide || target.isDeadOrDying()) {
             return;
         }
 
-        MobEffectInstance instance = target.getEffect(ErsMobEffects.BLEEDING.get());
+        MobEffectInstance instance = target.getEffect(ErsMobEffects.BLEEDING);
 
         if (instance == null) return;
 
         int currentAmp = instance.getAmplifier();
-        target.removeEffect(ErsMobEffects.BLEEDING.get());
+        if (!target.removeEffect(ErsMobEffects.BLEEDING)) return;
 
         int duration = instance.getDuration();
         if (currentAmp > 0) {
             target.addEffect(
-                    new MobEffectInstance(ErsMobEffects.BLEEDING.get(), duration, currentAmp - 1, false, false, true));
+                    new MobEffectInstance(ErsMobEffects.BLEEDING, duration, currentAmp - 1, false, false, true));
         }
     }
 }

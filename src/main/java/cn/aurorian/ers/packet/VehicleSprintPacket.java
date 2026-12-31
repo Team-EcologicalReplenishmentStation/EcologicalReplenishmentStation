@@ -2,13 +2,19 @@ package cn.aurorian.ers.packet;
 
 import cn.aurorian.ers.entity.ErsTamableVehicle;
 import cn.aurorian.ers.init.ErsMobEffects;
-import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.network.NetworkEvent;
 
-public class VehicleSprintPacket {
+public class VehicleSprintPacket implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
+    public static final Type<VehicleSprintPacket> TYPE = new Type<>(cn.aurorian.ers.EcologicalReplenishmentStation.prefix("vehicle_sprint_packet"));
+    public static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, VehicleSprintPacket> STREAM_CODEC =
+            net.minecraft.network.codec.StreamCodec.ofMember(VehicleSprintPacket::encode, VehicleSprintPacket::decode);
+
+    @Override
+    public Type<? extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> type() {
+        return TYPE;
+    }
     private final boolean sprint;
     private final int entityId;
 
@@ -31,25 +37,21 @@ public class VehicleSprintPacket {
         return new VehicleSprintPacket(buf.readInt(), buf.readBoolean());
     }
 
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isServer()) {
-                ServerPlayer player = ctx.get().getSender();
+    public void handle(net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer) {
+                ServerPlayer player = (ServerPlayer) ctx.player();
                 if (player != null) {
                     Entity entity = player.level().getEntity(entityId);
                     if (entity instanceof ErsTamableVehicle<?> vehicle) {
-                        if (vehicle.hasEffect(ErsMobEffects.FRACTURE.get())) return;
-
-                        if (vehicle.isInWater()) {
-                            entity.setSprinting(sprint);
-                            player.setSprinting(false);
-                        } else {
-                            entity.setSprinting(false);
-                            player.setSprinting(sprint);
-                        }
+                        if (vehicle.hasEffect(ErsMobEffects.FRACTURE)) return;
+                        // Store the riding sprint state on the vehicle itself. The rider may have
+                        // fracture, which intentionally prevents the player's own sprint state.
+                        entity.setSprinting(sprint);
+                        player.setSprinting(false);
                     }
                 }
-                ctx.get().setPacketHandled(true);
+
             }
         });
     }

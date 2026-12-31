@@ -48,7 +48,7 @@ public class MobRotDirection {
      * @return 转向方向实例
      */
     public static MobRotDirection of(RotDirection direction, boolean isLarge) {
-        return new MobRotDirection(direction, isLarge);
+        return isLarge ? direction.large : direction.normal;
     }
 
     /**
@@ -105,6 +105,7 @@ public class MobRotDirection {
         /** 无转向 */
         NONE;
 
-        RotDirection() {}
+        private final MobRotDirection normal = new MobRotDirection(this, false);
+        private final MobRotDirection large = new MobRotDirection(this, true);
     }
 }

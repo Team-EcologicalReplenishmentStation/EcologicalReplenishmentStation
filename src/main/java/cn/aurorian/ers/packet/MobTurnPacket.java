@@ -2,13 +2,10 @@ package cn.aurorian.ers.packet;
 
 import cn.aurorian.ers.entity.ErsTamableVehicle;
 import cn.aurorian.ers.entity.MobRotDirection;
-import cn.aurorian.ers.init.ErsNetwork;
-import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
 
 /**
  * 生物转向网络数据包。
@@ -28,7 +25,15 @@ import net.minecraftforge.network.PacketDistributor;
  * @see MobRotDirection
  * @see ErsTamableVehicle
  */
-public class MobTurnPacket {
+public class MobTurnPacket implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
+    public static final Type<MobTurnPacket> TYPE = new Type<>(cn.aurorian.ers.EcologicalReplenishmentStation.prefix("mob_turn_packet"));
+    public static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, MobTurnPacket> STREAM_CODEC =
+            net.minecraft.network.codec.StreamCodec.ofMember(MobTurnPacket::encode, MobTurnPacket::decode);
+
+    @Override
+    public Type<? extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> type() {
+        return TYPE;
+    }
 
     /** 转向方向 */
     private final MobRotDirection direction;
@@ -85,22 +90,20 @@ public class MobTurnPacket {
      *
      * @param ctx 网络事件上下文提供者
      */
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isClient()) {
+    public void handle(net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (!(ctx.player() instanceof ServerPlayer)) {
                 Entity entity = Minecraft.getInstance().level.getEntity(entityId);
                 if (entity instanceof ErsTamableVehicle<?> rideable) {
                     rideable.setRotDirection(direction);
                 }
-                ctx.get().setPacketHandled(true);
+
             } else {
-                Entity entity = ctx.get().getSender().level().getEntity(entityId);
-                if (entity instanceof ErsTamableVehicle<?> rideable) {
+                Entity entity = ctx.player().level().getEntity(entityId);
+                if (entity instanceof ErsTamableVehicle<?> rideable
+                        && rideable.getControllingPassenger() == ctx.player()) {
                     rideable.setRotDirection(direction);
                 }
-                ErsNetwork.INSTANCE.send(
-                        PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> entity),
-                        new MobTurnPacket(entityId, direction));
             }
         });
     }

@@ -4,25 +4,29 @@ import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.entity.ErsTamableVehicle;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.client.gui.overlay.IGuiOverlay;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 public class VehicleStaminaRenderer {
     static Minecraft minecraft = Minecraft.getInstance();
     public static ResourceLocation STAMINA = EcologicalReplenishmentStation.prefix("textures/gui/stamina.png");
     protected static final RandomSource random = RandomSource.create();
-    public static IGuiOverlay STAMINA_OVERLAY = (forgeGui, guiGraphics, partialTicks, screenWidth, screenHeight) ->
-            render(forgeGui, guiGraphics, screenWidth, screenHeight, minecraft.player);
+    public static void renderLayer(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
+        render(minecraft.gui, guiGraphics, guiGraphics.guiWidth(), guiGraphics.guiHeight(), minecraft.player);
+    }
 
     @SuppressWarnings("unused")
-    public static void render(ForgeGui gui, GuiGraphics guiGraphics, int width, int height, Player player) {
-        if (gui.shouldDrawSurvivalElements() && player.getVehicle() instanceof ErsTamableVehicle<?> vehicle) {
+    public static void render(Gui gui, GuiGraphics guiGraphics, int width, int height, Player player) {
+        if (player != null
+                && minecraft.gameMode != null
+                && minecraft.gameMode.canHurtPlayer()
+                && player.getVehicle() instanceof ErsTamableVehicle<?> vehicle) {
             minecraft.getProfiler().push("stamina");
             RenderSystem.enableBlend();
 
@@ -52,7 +56,7 @@ public class VehicleStaminaRenderer {
         }
     }
 
-    public static void registerStaminaOverlay(RegisterGuiOverlaysEvent event) {
-        event.registerAbove(VanillaGuiOverlay.MOUNT_HEALTH.id(), "stamina", STAMINA_OVERLAY);
+    public static void registerStaminaOverlay(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.VEHICLE_HEALTH, EcologicalReplenishmentStation.prefix("stamina"), VehicleStaminaRenderer::renderLayer);
     }
 }

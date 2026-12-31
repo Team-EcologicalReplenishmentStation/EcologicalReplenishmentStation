@@ -1,5 +1,7 @@
 package cn.aurorian.oasis.entity.tubunasusclyderotunda;
 
+import cn.aurorian.ers.entity.Breedable;
+import cn.aurorian.ers.entity.Feedable;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
 import cn.aurorian.ers.effect.ErsBleedingEffect;
 import cn.aurorian.ers.entity.AttackType;
@@ -9,11 +11,13 @@ import cn.aurorian.ers.entity.HasGender;
 import cn.aurorian.ers.entity.ai.goal.MobAlertLeaderGoal;
 import cn.aurorian.ers.entity.ai.goal.MobFollowLeaderGoal;
 import cn.aurorian.ers.entity.ai.goal.MobFollowParentGoal;
+import cn.aurorian.ers.entity.ai.goal.MobWaterAvoidingRandomStrollGoal;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
 import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
 import cn.aurorian.ers.item.equipment.MountEquipment;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.util.SimpleAnimationSpeedHandler;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
 import cn.aurorian.ers.util.TickHelper;
 import cn.aurorian.oasis.Oasis;
@@ -47,7 +51,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.player.Player;
@@ -57,18 +60,17 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyderotundaEntity>
-        implements HasGender, HasCustomInventoryScreen {
+        implements HasGender, HasCustomInventoryScreen, Feedable, Breedable {
     private final GeneralAnimator<TubunasusClyderotundaEntity> animator;
 
     public static final EntityDataAccessor<Integer> NEXT_CHANGE_TIME =
@@ -85,7 +87,7 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
         animator = new ClyderotundaTubunasusAnimator(this);
         switchNavigator(true);
         this.createInventory();
-        this.setMaxUpStep(2f);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(2f);
         this.SWIM_COST = 0.15f;
         this.SPRINT_COST = 0.025f;
         this.RECOVER = 0.25f;
@@ -115,6 +117,10 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
         return pStack.is(Items.WHEAT);
     }
 
+    private boolean isHealingFood(ItemStack stack) {
+        return stack.is(Items.CARROT) || stack.is(Items.BEETROOT) || stack.is(Items.POTATO);
+    }
+
     @Override
     public GeneralAnimator<TubunasusClyderotundaEntity> getAnimator() {
         return animator;
@@ -129,11 +135,11 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
-        entityData.define(SCALE, 1.0f);
-        entityData.define(GENDER, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+        builder.define(SCALE, 1.0f);
+        builder.define(GENDER, false);
     }
 
     @Override
@@ -157,7 +163,7 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
         this.goalSelector.addGoal(1, new TubunasusMeleeAttackGoal(this, 2, true));
         this.goalSelector.addGoal(2, new OasisBreedGoal(this, 1));
         this.goalSelector.addGoal(2, new AvoidEntityGoal<>(this, ImperiovenatorRegiusEntity.class, 10, 1.1, 2.1));
-        this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.1, 40));
+        this.goalSelector.addGoal(3, new MobWaterAvoidingRandomStrollGoal(this, 1.1, 40, true));
         this.goalSelector.addGoal(3, new AvoidEntityGoal<>(this, TubunasusClyderotundaEntity.class, 10, 1.1, 2.1) {
             @Override
             public boolean canUse() {
@@ -190,16 +196,16 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
     public void registerControllers(AnimatableManager.ControllerRegistrar controllerRegistrar) {
         AnimationController<TubunasusClyderotundaEntity> main = new AnimationController<>(this, "main", 2, state -> {
                     RawAnimation builder = RawAnimation.begin();
-                    if (isInWater() && !onGround() && getFluidTypeHeight(ForgeMod.WATER_TYPE.get()) > 2f) {
-                        if (ErsUtils.isMoving(this)) {
+                    if (shouldPlaySwimAnimation()) {
+                        if (isMoving()) {
                             builder.thenLoop("animation.swim");
                         } else {
                             builder.thenLoop("animation.swim_idle");
                         }
                     } else {
-                        if (isSprinting()) {
+                        if (isSprinting() && (getControllingPassenger() != null || isMoving())) {
                             builder.thenLoop("animation.run");
-                        } else if (state.isMoving() || ErsUtils.isMoving(this)) {
+                        } else if (isMoving()) {
                             builder.thenLoop("animation.walk");
                         } else if (!this.getRotDirection().isNone()) {
                             if (this.getRotDirection().isLeft()) {
@@ -213,7 +219,8 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
                     }
                     return state.setAndContinue(builder);
                 })
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>(Oasis.MODID));
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>(Oasis.MODID))
+                .setAnimationSpeedHandler(SimpleAnimationSpeedHandler::getMovementSlowdownSpeed);
 
         AnimationController<TubunasusClyderotundaEntity> extra = new AnimationController<>(
                         this, "extra", 2, state -> PlayState.STOP)
@@ -248,13 +255,26 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand pHand) {
-        if (!player.isCrouching() && !isBaby() && !isFood(player.getItemInHand(pHand))) {
+        ItemStack stack = player.getItemInHand(pHand);
+        if (tryFeed(player, pHand)) return InteractionResult.sidedSuccess(level().isClientSide);
+        if (!player.isCrouching() && !isBaby() && !isFood(stack) && !isHealingFood(stack)) {
             if ((this.isTame() || !isInLove()) && !this.isOwnedBy(player)) return InteractionResult.PASS;
             player.setYRot(getYRot());
             player.setXRot(getXRot());
             player.startRiding(this);
         }
         return super.mobInteract(player, pHand);
+    }
+
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isTame() && isOwnedBy(player) && isHealingFood(stack);
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        feed(5);
+        heal(5);
     }
 
     @Override
@@ -269,7 +289,7 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
                 .add(Attributes.ATTACK_DAMAGE, 8)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1)
                 .add(Attributes.FOLLOW_RANGE, 48)
-                .add(ForgeMod.SWIM_SPEED.get(), 4)
+                .add(NeoForgeMod.SWIM_SPEED, 4)
                 .add(Attributes.MOVEMENT_SPEED, 0.22);
     }
 
@@ -289,15 +309,9 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
         if (this.isInFluidType() && !this.onGround()) {
             float y = 0;
 
-            if (pPlayer.jumping && getSwimState() == 2) {
+            if (cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(pPlayer) && getSwimState() == 2) {
                 y = 0.4f;
                 if (!wasEyeInWater) setSwimState(1);
-            }
-
-            if (rideSpeed != 0 && getSwimState() == 1) {
-                if (this.horizontalCollision) {
-                    y = 0.6f;
-                }
             }
 
             return new Vec3(0, y, this.rideSpeed);
@@ -406,6 +420,7 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
                 if (buckingTimer % 20 == 0) {
                     if (this.random.nextFloat() < 0.05) {
                         this.tame(player);
+                        this.setTarget(null);
                         this.level().broadcastEntityEvent(this, (byte) 7);
                     }
                 }
@@ -438,8 +453,8 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
     public void updateMount() {
         this.getEntityData()
                 .set(NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
-        stopTriggeredAnimation("extra", "idle2");
-        stopTriggeredAnimation("extra", "idle3");
+        stopTriggeredAnim("extra", "idle2");
+        stopTriggeredAnim("extra", "idle3");
     }
 
     @Override
@@ -449,21 +464,30 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
     public void makeStuckInBlock(@NotNull BlockState pState, @NotNull Vec3 pMotionMultiplier) {}
 
     @Override
-    protected void stompDamage(float damage, LivingEntity living) {
-        if (living.hurt(this.damageSources().mobAttack(this), damage)) {
-            Vec3 vec31 = (new Vec3(this.getX() - living.getX(), 0.0D, this.getZ() - living.getZ()))
-                    .normalize()
-                    .scale(0.5F);
+    protected void onStompDamage(LivingEntity living) {
+        Vec3 vec31 = (new Vec3(this.getX() - living.getX(), 0.0D, this.getZ() - living.getZ()))
+                .normalize()
+                .scale(0.5F);
 
-            ErsBleedingEffect.giveBleedingEffect(living, 2);
+        ErsBleedingEffect.giveBleedingEffect(living, 0);
 
-            living.setDeltaMovement(
-                    living.getDeltaMovement().x / 2.0D - vec31.x,
-                    living.onGround()
-                            ? Math.min(0.4D, living.getDeltaMovement().y / 2.0D + (double) 0.5F)
-                            : living.getDeltaMovement().y,
-                    living.getDeltaMovement().z / 2.0D - vec31.z);
+        living.setDeltaMovement(
+                living.getDeltaMovement().x / 2.0D - vec31.x,
+                living.onGround()
+                        ? Math.min(0.4D, living.getDeltaMovement().y / 2.0D + (double) 0.5F)
+                        : living.getDeltaMovement().y,
+                living.getDeltaMovement().z / 2.0D - vec31.z);
+    }
+
+    @Override
+    public boolean isAlliedTo(@NotNull Entity entity) {
+        if (!isTame()
+                && (entity instanceof TubunasusClyderotundaEntity || entity instanceof TubunasusDurovelaEntity)
+                && entity instanceof ErsTamable tamable
+                && !tamable.isTame()) {
+            return true;
         }
+        return super.isAlliedTo(entity);
     }
 
     @Override
@@ -479,12 +503,8 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
             return pSpawnData;
         }
 
@@ -498,7 +518,7 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
         else this.setScale(Mth.randomBetween(this.random, 0.8f, 1f));
         this.refreshDimensions();
 
-        SpawnGroupData returnValue = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        SpawnGroupData returnValue = super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         if (isBaby()) {
             this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(50);
             this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.1);
@@ -515,7 +535,7 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
     }
 
     @Override
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose pPose) {
+    public @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pPose) {
         float scale = getScale();
         if (isBaby()) scale *= 0.5f;
         return this.getType().getDimensions().scale(scale);
@@ -577,9 +597,7 @@ public class TubunasusClyderotundaEntity extends ErsTamableVehicle<TubunasusClyd
     @Override
     public void openCustomInventoryScreen(@NotNull Player player) {
         if (!level().isClientSide() && isOwnedBy(player) && !isSoul()) {
-            NetworkHooks.openScreen(
-                    (ServerPlayer) player,
-                    new TubunasusClyderotundaMenuProvider(this),
+            ((ServerPlayer) player).openMenu(new TubunasusClyderotundaMenuProvider(this),
                     buf -> buf.writeInt(this.getId()));
         }
     }

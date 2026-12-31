@@ -32,7 +32,7 @@ public class SuchomimusMeleeAttackGoal extends MeleeAttackGoal {
 
     @Override
     protected void resetAttackCooldown() {
-        this.ticksUntilNextAttack = 60;
+        ((cn.aurorian.ers.mixin.MeleeAttackGoalAccessor) this).ers$setTicksUntilNextAttack(60);
     }
 
     @Override
@@ -43,8 +43,9 @@ public class SuchomimusMeleeAttackGoal extends MeleeAttackGoal {
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy, double pDistToEnemySqr) {
-        double d0 = this.getAttackReachSqr(pEnemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy) {
+        double pDistToEnemySqr = this.mob.distanceToSqr(pEnemy);
+        double d0 = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + pEnemy.getBbWidth();
         if (pDistToEnemySqr <= d0 - 9 && this.getTicksUntilNextAttack() <= 0) {
             this.resetAttackCooldown();
             if (this.mob.getAttackState().isEmpty()) {
@@ -58,11 +59,11 @@ public class SuchomimusMeleeAttackGoal extends MeleeAttackGoal {
             TickHelper.tickLater(this.mob.level(), 15, () -> {
                 this.mob.swing(InteractionHand.MAIN_HAND);
                 this.mob.doHurtTarget(pEnemy);
-                this.ticksUntilNextPathRecalculation = 60 + this.mob.getRandom().nextInt(10);
+                ((cn.aurorian.ers.mixin.MeleeAttackGoalAccessor) this).ers$setTicksUntilNextPathRecalculation(60 + this.mob.getRandom().nextInt(10));
 
-                if (pEnemy.getDimensions(Pose.STANDING).height
-                                * pEnemy.getDimensions(Pose.STANDING).width
-                                * pEnemy.getDimensions(Pose.STANDING).width
+                if (pEnemy.getDimensions(Pose.STANDING).height()
+                                * pEnemy.getDimensions(Pose.STANDING).width()
+                                * pEnemy.getDimensions(Pose.STANDING).width()
                         <= 0.649F) {
                     if (this.mob.getAttackState().isEmpty()
                             && this.mob.level().random.nextFloat() < 0.5F) {

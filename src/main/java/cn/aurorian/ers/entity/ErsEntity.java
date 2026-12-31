@@ -2,7 +2,7 @@ package cn.aurorian.ers.entity;
 
 import cn.aurorian.ers.client.animator.GeneralAnimator;
 import net.minecraft.world.entity.Mob;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.animatable.GeoAnimatable;
 
 /**
  * 生态补给站模组实体的基础接口。

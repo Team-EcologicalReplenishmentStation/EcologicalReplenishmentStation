@@ -16,7 +16,7 @@ public class ImperiovenatorRegiusBodyControl extends GeneralVehicleBodyControl {
     @Override
     public void clientTick() {
         boolean isVehicle = this.vehicleTick(
-                entity.isMoving() ? 3.6f : 4.2f, entity.isInWater() ? 2.2f : 4f, 10, 12f, 9, 25, 75, 60);
+                entity.isMoving() ? 3.6f : 4.2f, entity.isInWater() ? 2.2f : 4f, 10, 12f, 9, 25, 75, 60, 15);
 
         if (isVehicle) return;
 

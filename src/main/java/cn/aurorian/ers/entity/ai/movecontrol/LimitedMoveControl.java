@@ -11,8 +11,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class LimitedMoveControl extends MoveControl {
+    private final boolean allowSprintingWhileTurning;
+
     public LimitedMoveControl(Mob pMob) {
+        this(pMob, false);
+    }
+
+    public LimitedMoveControl(Mob pMob, boolean allowSprintingWhileTurning) {
         super(pMob);
+        this.allowSprintingWhileTurning = allowSprintingWhileTurning;
     }
 
     @Override
@@ -35,14 +42,21 @@ public class LimitedMoveControl extends MoveControl {
                 this.mob.setYRot(this.rotlerp(this.mob.getYRot(), f9, 10.0F));
             }
 
-            if (this.mob.isVehicle()
-                    || Mth.abs(Mth.degreesDifference(this.mob.getYRot(), this.mob.yBodyRot)) < 1
-                    || this.mob.isSprinting())
+            float bodyYawDifference = Mth.abs(Mth.degreesDifference(this.mob.getYRot(), this.mob.yBodyRot));
+            boolean sprintingAfterTarget = this.allowSprintingWhileTurning
+                    && this.mob.isAggressive() && this.mob.isSprinting();
+            if (this.mob.isVehicle() || bodyYawDifference < 3.0F || sprintingAfterTarget) {
                 this.mob.setSpeed((float) (this.speedModifier * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED)));
+            } else {
+                // Keep the mob turning in place instead of carrying stale forward input.
+                this.mob.setSpeed(0.0F);
+                this.mob.setZza(0.0F);
+                this.mob.setXxa(0.0F);
+            }
             BlockPos blockpos = this.mob.blockPosition();
             BlockState blockstate = this.mob.level().getBlockState(blockpos);
             VoxelShape voxelshape = blockstate.getCollisionShape(this.mob.level(), blockpos);
-            if (d2 > (double) this.mob.getStepHeight()
+            if (d2 > (double) this.mob.maxUpStep()
                             && horizontalDistSqr < (double) Math.max(1.0F, this.mob.getBbWidth())
                     || !voxelshape.isEmpty()
                             && this.mob.getY() < voxelshape.max(Direction.Axis.Y) + (double) blockpos.getY()

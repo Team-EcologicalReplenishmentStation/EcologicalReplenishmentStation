@@ -8,7 +8,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 
 public class AcanthodesMeleeAttackGoal extends MeleeAttackGoal {
@@ -33,7 +33,7 @@ public class AcanthodesMeleeAttackGoal extends MeleeAttackGoal {
     @Override
     public void start() {
         super.start();
-        this.mob.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(3);
+        this.mob.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(3);
     }
 
     @Override
@@ -44,17 +44,18 @@ public class AcanthodesMeleeAttackGoal extends MeleeAttackGoal {
         }
 
         this.mob.setAggressive(false);
-        this.mob.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(0.7);
+        this.mob.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(0.7);
     }
 
     @Override
     protected void resetAttackCooldown() {
-        this.ticksUntilNextAttack = 60;
+        ((cn.aurorian.ers.mixin.MeleeAttackGoalAccessor) this).ers$setTicksUntilNextAttack(60);
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy, double pDistToEnemySqr) {
-        double d0 = this.getAttackReachSqr(pEnemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy) {
+        double pDistToEnemySqr = this.mob.distanceToSqr(pEnemy);
+        double d0 = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + pEnemy.getBbWidth();
         if (pDistToEnemySqr <= d0 && this.getTicksUntilNextAttack() <= 0) {
             this.resetAttackCooldown();
             this.mob.triggerAnim("extra", "attack");
@@ -62,7 +63,7 @@ public class AcanthodesMeleeAttackGoal extends MeleeAttackGoal {
                 this.mob.swing(InteractionHand.MAIN_HAND);
                 this.mob.doHurtTarget(pEnemy);
                 ErsBleedingEffect.giveBleedingEffect(pEnemy, 2, 5);
-                this.ticksUntilNextPathRecalculation = 60 + this.mob.getRandom().nextInt(10);
+                ((cn.aurorian.ers.mixin.MeleeAttackGoalAccessor) this).ers$setTicksUntilNextPathRecalculation(60 + this.mob.getRandom().nextInt(10));
                 if (!this.mob.isPassenger())
                     ((AcanthodesNavigation) this.mob.getNavigation()).alterCreatePath(pEnemy, 0, -1);
             });

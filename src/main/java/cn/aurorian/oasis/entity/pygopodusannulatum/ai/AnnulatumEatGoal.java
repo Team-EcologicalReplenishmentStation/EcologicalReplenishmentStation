@@ -44,7 +44,7 @@ public class AnnulatumEatGoal extends Goal {
     @Override
     public void start() {
         this.mob.setEating(true);
-        this.mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.05);
+        this.mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.15);
         if (isGrass()) {
             this.mob.level().destroyBlock(this.mob.getOnPos().above(), false);
             this.mob.feed(2);
@@ -64,7 +64,7 @@ public class AnnulatumEatGoal extends Goal {
     }
 
     private boolean isGrass() {
-        return this.mob.level().getBlockState(this.mob.getOnPos().above()).is(Blocks.GRASS)
+        return this.mob.level().getBlockState(this.mob.getOnPos().above()).is(Blocks.SHORT_GRASS)
                 || this.mob.level().getBlockState(this.mob.getOnPos().above()).is(Blocks.TALL_GRASS);
     }
 }

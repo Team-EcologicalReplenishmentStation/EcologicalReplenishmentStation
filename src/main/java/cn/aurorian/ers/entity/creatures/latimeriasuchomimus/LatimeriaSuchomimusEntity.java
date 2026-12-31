@@ -1,7 +1,8 @@
 package cn.aurorian.ers.entity.creatures.latimeriasuchomimus;
 
+import cn.aurorian.ers.entity.Feedable;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
-import cn.aurorian.ers.client.animator.LatimeriaSuchomimusAnimator;
+import cn.aurorian.ers.client.animator.instance.LatimeriaSuchomimusAnimator;
 import cn.aurorian.ers.entity.ErsTamable;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.ai.movecontrol.DemersalMoveControl;
@@ -11,6 +12,7 @@ import cn.aurorian.ers.entity.creatures.latimeriasuchomimus.ai.SuchomimusMeleeAt
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.item.ErsMobLargeBucket;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.entity.ai.goal.ErsHurtByTargetGoal;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -33,7 +35,6 @@ import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingLookControl;
 import net.minecraft.world.entity.ai.goal.RandomSwimmingGoal;
 import net.minecraft.world.entity.ai.goal.TryFindWaterGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -41,32 +42,31 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.Bucketable;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
-public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEntity> implements Bucketable {
+public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEntity> implements Bucketable, Feedable {
     public LatimeriaSuchomimusEntity(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.moveControl = new DemersalMoveControl(this);
         this.lookControl = new SmoothSwimmingLookControl(this, 10);
-        this.setMaxUpStep(1.0F);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.0F);
         animator = new LatimeriaSuchomimusAnimator(this);
     }
 
@@ -75,18 +75,9 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
             SynchedEntityData.defineId(LatimeriaSuchomimusEntity.class, EntityDataSerializers.BOOLEAN);
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(FROM_BUCKET, false);
-    }
-
-    @Override
-    public boolean canBreatheUnderwater() {
-        return true;
-    }
-
-    public @NotNull MobType getMobType() {
-        return MobType.WATER;
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FROM_BUCKET, false);
     }
 
     @Override
@@ -100,7 +91,7 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
     }
 
     @Override
-    public boolean canBeLeashed(@NotNull Player pPlayer) {
+    public boolean canBeLeashed() {
         return false;
     }
 
@@ -163,7 +154,7 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
                 .add(Attributes.MOVEMENT_SPEED, 0.12)
                 .add(Attributes.FOLLOW_RANGE, 24)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.5)
-                .add(ForgeMod.SWIM_SPEED.get(), 6);
+                .add(NeoForgeMod.SWIM_SPEED, 6);
     }
 
     public GeneralAnimator<LatimeriaSuchomimusEntity> getAnimator() {
@@ -203,7 +194,7 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
         });
         this.tryFindWaterGoal = new TryFindWaterGoal(this);
         this.goalSelector.addGoal(1, tryFindWaterGoal);
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(1, new ErsHurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true) {
             @Override
             public boolean canUse() {
@@ -267,28 +258,28 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
                 && this.isOwnedBy(player)) {
             return ErsMobLargeBucket.bucketMobPickup(player, pHand, this).orElse(InteractionResult.PASS);
         }
-        if (!level().isClientSide()
-                && (player.getMainHandItem().is(Items.MUTTON)
-                        || player.getMainHandItem().is(Items.BEEF))) {
-            if (!this.isTame()) {
-                if (this.random.nextInt(3) == 0 && !ForgeEventFactory.onAnimalTame(this, player)) {
-                    this.tame(player);
-                    this.level().broadcastEntityEvent(this, (byte) 7);
-                } else {
-                    this.level().broadcastEntityEvent(this, (byte) 6);
-                }
-            }
-        }
-
-        if (!level().isClientSide) {
-            FoodProperties foodProperties = player.getMainHandItem().getFoodProperties(this);
-            if (foodProperties != null && foodProperties.isMeat()) {
-                this.feed(1);
-                this.heal(1);
-                player.getMainHandItem().shrink(1);
-            }
+        if (pHand == InteractionHand.MAIN_HAND && tryFeed(player, pHand)) {
+            return InteractionResult.sidedSuccess(level().isClientSide);
         }
         return super.mobInteract(player, pHand);
+    }
+
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isMeatFood(stack) || stack.is(Items.MUTTON) || stack.is(Items.BEEF);
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (!isTame() && (stack.is(Items.MUTTON) || stack.is(Items.BEEF))) {
+            boolean success = random.nextInt(3) == 0 && !EventHooks.onAnimalTame(this, player);
+            if (success) tame(player);
+            level().broadcastEntityEvent(this, success ? (byte) 7 : (byte) 6);
+        }
+        if (isMeatFood(stack)) {
+            feed(1);
+            heal(1);
+        }
     }
 
     @Override
@@ -321,7 +312,7 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
 
     @Override
     public void saveToBucketTag(ItemStack pStack) {
-        this.addAdditionalSaveData(pStack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, pStack, this::addAdditionalSaveData);
     }
 
     @Override
@@ -338,9 +329,10 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
         return SoundEvents.BUCKET_FILL_FISH;
     }
 
-    private static final UUID SPEED_MODIFIER_SPRINTING_UUID = UUID.fromString("662A6B8D-DA3E-4C1C-8813-96EA6097278D");
+    private static final net.minecraft.resources.ResourceLocation SPEED_MODIFIER_SPRINTING_UUID =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ers", "sprinting_speed_boost");
     private static final AttributeModifier SPEED_MODIFIER_SPRINTING = new AttributeModifier(
-            SPEED_MODIFIER_SPRINTING_UUID, "Sprinting speed boost", 0.70D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+            SPEED_MODIFIER_SPRINTING_UUID, 0.70D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
     @Override
     public void setSprinting(boolean pSprinting) {
@@ -360,13 +352,12 @@ public class LatimeriaSuchomimusEntity extends ErsTamable<LatimeriaSuchomimusEnt
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (this.random.nextFloat() < 0.001f) {
             var customNameList = new String[] {"Fosforo", "Lemonade"};
             this.setCustomName(Component.literal(customNameList[this.random.nextInt(customNameList.length)]));
         }
 
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 }

@@ -11,11 +11,13 @@ public class FractureEffect extends MobEffect {
     }
 
     @Override
-    public void applyEffectTick(@NotNull LivingEntity pLivingEntity, int pAmplifier) {
+    public boolean applyEffectTick(@NotNull LivingEntity pLivingEntity, int pAmplifier) {
         pLivingEntity.setSprinting(false);
+        return true;
     }
 
-    public boolean isDurationEffectTick(int pDuration, int pAmplifier) {
+    @Override
+    public boolean shouldApplyEffectTickThisTick(int pDuration, int pAmplifier) {
         return true;
     }
 }

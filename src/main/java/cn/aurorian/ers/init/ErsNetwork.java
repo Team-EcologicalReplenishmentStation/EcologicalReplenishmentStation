@@ -2,65 +2,37 @@ package cn.aurorian.ers.init;
 
 import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.packet.*;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-public class ErsNetwork {
-    private static final String PROTOCOL_VERSION = "1";
+@EventBusSubscriber(modid = EcologicalReplenishmentStation.MODID)
+public final class ErsNetwork {
+    private ErsNetwork() {}
 
-    public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(EcologicalReplenishmentStation.MODID, "network"),
-            () -> PROTOCOL_VERSION,
-            PROTOCOL_VERSION::equals,
-            PROTOCOL_VERSION::equals);
-    private static int packetId = 0;
-
-    private static int nextId() {
-        return packetId++;
-    }
-
-    public static void register() {
-        INSTANCE.messageBuilder(MobAttackPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
-                .encoder(MobAttackPacket::encode)
-                .decoder(MobAttackPacket::decode)
-                .consumerMainThread(MobAttackPacket::handle)
-                .add();
-        INSTANCE.messageBuilder(ErsTamableTrackFoodPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
-                .encoder(ErsTamableTrackFoodPacket::encode)
-                .decoder(ErsTamableTrackFoodPacket::decode)
-                .consumerMainThread(ErsTamableTrackFoodPacket::handle)
-                .add();
-        INSTANCE.messageBuilder(VehicleDivePacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
-                .encoder(VehicleDivePacket::encode)
-                .decoder(VehicleDivePacket::decode)
-                .consumerMainThread(VehicleDivePacket::handle)
-                .add();
-        INSTANCE.messageBuilder(VehicleSprintPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
-                .encoder(VehicleSprintPacket::encode)
-                .decoder(VehicleSprintPacket::decode)
-                .consumerMainThread(VehicleSprintPacket::handle)
-                .add();
-        INSTANCE.messageBuilder(VehicleJumpInWaterPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
-                .encoder(VehicleJumpInWaterPacket::encode)
-                .decoder(VehicleJumpInWaterPacket::decode)
-                .consumerMainThread(VehicleJumpInWaterPacket::handle)
-                .add();
-        INSTANCE.messageBuilder(VehicleFlightControlPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
-                .encoder(VehicleFlightControlPacket::encode)
-                .decoder(VehicleFlightControlPacket::decode)
-                .consumerMainThread(VehicleFlightControlPacket::handle)
-                .add();
-        INSTANCE.messageBuilder(MobPositionRiderPacket.class, nextId(), NetworkDirection.PLAY_TO_SERVER)
-                .encoder(MobPositionRiderPacket::encode)
-                .decoder(MobPositionRiderPacket::decode)
-                .consumerMainThread(MobPositionRiderPacket::handle)
-                .add();
-        INSTANCE.messageBuilder(MobTurnPacket.class, nextId())
-                .encoder(MobTurnPacket::encode)
-                .decoder(MobTurnPacket::decode)
-                .consumerMainThread(MobTurnPacket::handle)
-                .add();
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToServer(GuidePackets.Toggle.TYPE, GuidePackets.Toggle.CODEC, GuidePackets.Toggle::handle);
+        registrar.playToClient(GuidePackets.Update.TYPE, GuidePackets.Update.CODEC, GuidePackets.Update::handle);
+        // Quest attachment updates now carry a row index. Reject peers using the old list format.
+        registrar.versioned("2").playToServer(QuestClickPacket.TYPE, QuestClickPacket.CODEC, QuestClickPacket::handle);
+        registrar.playToClient(SoulFlutePackets.ReleaseUpdate.TYPE, SoulFlutePackets.ReleaseUpdate.CODEC,
+                SoulFlutePackets.ReleaseUpdate::handle);
+        registrar.playToClient(SoulFlutePackets.LevelUpdate.TYPE, SoulFlutePackets.LevelUpdate.CODEC,
+                SoulFlutePackets.LevelUpdate::handle);
+        registrar.playToClient(SoulFlutePackets.Open.TYPE, SoulFlutePackets.Open.CODEC, SoulFlutePackets.Open::handle);
+        registrar.playToServer(SoulFlutePackets.Rename.TYPE, SoulFlutePackets.Rename.CODEC, SoulFlutePackets.Rename::handle);
+        registrar.playToServer(SoulFlutePackets.Select.TYPE, SoulFlutePackets.Select.CODEC, SoulFlutePackets.Select::handle);
+        registrar.playToServer(MobAttackPacket.TYPE, MobAttackPacket.STREAM_CODEC, MobAttackPacket::handle);
+        registrar.playToServer(ErsTamableTrackFoodPacket.TYPE, ErsTamableTrackFoodPacket.STREAM_CODEC, ErsTamableTrackFoodPacket::handle);
+        registrar.playToServer(VehicleDivePacket.TYPE, VehicleDivePacket.STREAM_CODEC, VehicleDivePacket::handle);
+        registrar.playToServer(VehicleSprintPacket.TYPE, VehicleSprintPacket.STREAM_CODEC, VehicleSprintPacket::handle);
+        registrar.playToServer(VehicleJumpInWaterPacket.TYPE, VehicleJumpInWaterPacket.STREAM_CODEC, VehicleJumpInWaterPacket::handle);
+        registrar.playToServer(VehicleFlightControlPacket.TYPE, VehicleFlightControlPacket.STREAM_CODEC, VehicleFlightControlPacket::handle);
+        registrar.playToServer(DuxDiveLandingPacket.TYPE, DuxDiveLandingPacket.STREAM_CODEC, DuxDiveLandingPacket::handle);
+        registrar.playToServer(MobPositionRiderPacket.TYPE, MobPositionRiderPacket.STREAM_CODEC, MobPositionRiderPacket::handle);
+        registrar.playBidirectional(MobTurnPacket.TYPE, MobTurnPacket.STREAM_CODEC, MobTurnPacket::handle);
     }
 }

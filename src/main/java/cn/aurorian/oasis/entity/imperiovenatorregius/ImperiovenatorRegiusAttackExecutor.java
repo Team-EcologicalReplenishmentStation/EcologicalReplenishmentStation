@@ -1,5 +1,6 @@
 package cn.aurorian.oasis.entity.imperiovenatorregius;
 
+import cn.aurorian.ers.api.hitbox.AttackHit;
 import cn.aurorian.ers.effect.ErsBleedingEffect;
 import cn.aurorian.ers.entity.AttackType;
 import cn.aurorian.ers.entity.ErsTamable;
@@ -8,6 +9,7 @@ import cn.aurorian.ers.entity.MobAttack;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.util.ErsUtils;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -27,8 +29,6 @@ public class ImperiovenatorRegiusAttackExecutor {
     }
 
     public void executeAttack(MobAttack attack, ErsTamableVehicle<?> mount) {
-        if (!mount.isVehicle()) return;
-
         if (attack.animatorTick == AttackType.TUBUNASUS_ATTACK.getAnimationLength() - 9) {
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE);
             damage = mount.checkEquipment(ErsItems.BULLY_STICK.get()) ? damage * 1.4f : damage;
@@ -38,7 +38,6 @@ public class ImperiovenatorRegiusAttackExecutor {
             if (mount.isBaby()) damage *= 0.5;
 
             Player player = (Player) mount.getControllingPassenger();
-            if (player == null) return;
 
             double range = 2.4;
 
@@ -47,17 +46,13 @@ public class ImperiovenatorRegiusAttackExecutor {
             double y = mount.getY() + foodPos.y;
             double z = mount.getZ() + foodPos.z;
 
-            List<Entity> entities = mount.level()
-                    .getEntities(
-                            mount,
+            List<AttackHit> entities = AttackHit.find(mount,
                             new AABB(x - range, y - range, z - range, x + range, y + range, z + range),
-                            entity -> entity instanceof LivingEntity && entity != mount && entity != player);
+                            entity -> entity != player);
 
-            for (Entity entity : entities) {
-                if (entity instanceof LivingEntity living) {
-                    living.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                    mount.setBloody(true);
-                }
+            for (AttackHit hit : entities) {
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
+                mount.setBloody(true);
             }
         }
     }
@@ -66,8 +61,7 @@ public class ImperiovenatorRegiusAttackExecutor {
         if (attack.animatorTick == AttackType.REGIUS_ATTACK_TURN.getAnimationLength() - 10) {
             Player player = (Player) mount.getControllingPassenger();
             Vec3 lookVec;
-            if (player == null) lookVec = mount.getLookAngle();
-            else lookVec = player.getLookAngle();
+            lookVec = Objects.requireNonNullElse(player, mount).getLookAngle();
             Vec3 pos = mount.position();
             double range = 2.6;
             double startX = pos.x + lookVec.x * range;
@@ -77,20 +71,19 @@ public class ImperiovenatorRegiusAttackExecutor {
             AABB attackBox =
                     new AABB(startX - range, startY, startZ - range, startX + range, startY + range, startZ + range);
 
-            List<Entity> entities =
-                    mount.level().getEntities(mount, attackBox, entity -> entity instanceof LivingEntity);
+            List<AttackHit> entities = AttackHit.find(mount, attackBox);
 
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.5;
             damage = mount.checkEquipment(ErsItems.SCRATCHING_BOARD.get()) ? damage * 1.4f : damage;
 
             damage = ((ImperiovenatorRegiusEntity) mount).isSailUp() ? damage : damage * 1.1;
 
-            for (Entity target : entities) {
-                if (mount.getPassengers().contains(target)) continue;
-                if (target instanceof ImperiovenatorRegiusEntity && mount.isAlliedTo(target)) continue;
-                if (target instanceof LivingEntity livingEntity) {
-                    livingEntity.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                }
+            for (AttackHit hit : entities) {
+                LivingEntity livingEntity = hit.target();
+                if (mount.getPassengers().contains(livingEntity)) continue;
+                if (isRegiusPounceConflict(mount, livingEntity)) continue;
+                if (livingEntity instanceof ImperiovenatorRegiusEntity && mount.isAlliedTo(livingEntity)) continue;
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
             }
         }
     }
@@ -110,12 +103,9 @@ public class ImperiovenatorRegiusAttackExecutor {
             AABB attackBox = new AABB(
                     startX - range, startY - range, startZ - range, startX + range, startY + range, startZ + range);
 
-            List<Entity> entities = mount.level()
-                    .getEntities(
-                            mount,
+            List<AttackHit> entities = AttackHit.find(mount,
                             attackBox,
-                            entity -> entity instanceof LivingEntity
-                                    && !mount.isAlliedTo(entity)
+                            entity -> !mount.isAlliedTo(entity)
                                     && mount.getOwner() != entity
                                     && !(entity.getVehicle() instanceof ErsTamableVehicle<?> vehicle
                                             && vehicle.checkEquipment(ErsItems.RIDING_GUIDE.get())));
@@ -125,7 +115,14 @@ public class ImperiovenatorRegiusAttackExecutor {
                 return;
             }
 
-            attack.judgementTarget = (LivingEntity) entities.get(0);
+            attack.setJudgementHit(entities.getFirst());
+            if (isRegiusPounceConflict(mount, attack.judgementTarget)) {
+                ((ImperiovenatorRegiusEntity) mount).setHanging(false);
+                attack.judgementTarget = null;
+                attack.animatorTick = 1;
+                return;
+            }
+
             double volume = attack.judgementTarget.getBoundingBox().getXsize()
                     * attack.judgementTarget.getBoundingBox().getYsize()
                     * attack.judgementTarget.getBoundingBox().getZsize();
@@ -157,7 +154,7 @@ public class ImperiovenatorRegiusAttackExecutor {
                     player.startRiding(mount);
                 }
                 if (mount.tickCount % 20 == 0) {
-                    attack.judgementTarget.hurt(mount.damageSources().mobAttack(mount), 10);
+                    attack.hurtJudgementTarget(mount.damageSources().mobAttack(mount), 10);
                     mount.setBloody(true);
                     ErsBleedingEffect.giveBleedingEffect(attack.judgementTarget, 2);
                     mount.setStamina(mount.getStamina() - 4f);
@@ -190,5 +187,18 @@ public class ImperiovenatorRegiusAttackExecutor {
                 ((ImperiovenatorRegiusEntity) mount).setHanging(false);
             }
         }
+    }
+
+    private boolean isRegiusPounceConflict(ErsTamableVehicle<?> mount, Entity target) {
+        if (!(mount instanceof ImperiovenatorRegiusEntity regius)
+                || !(target instanceof ImperiovenatorRegiusEntity targetRegius)) {
+            return false;
+        }
+
+        return regius.getVehicle() == targetRegius
+                || targetRegius.getVehicle() == regius
+                || regius.getPassengers().contains(targetRegius)
+                || targetRegius.getPassengers().contains(regius)
+                || targetRegius.getAttackState().getType() == AttackType.REGIUS_JUMP_ATTACK;
     }
 }

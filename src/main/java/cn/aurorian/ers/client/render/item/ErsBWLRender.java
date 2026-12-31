@@ -52,8 +52,9 @@ public class ErsBWLRender extends BlockEntityWithoutLevelRenderer {
                 || type == ItemDisplayContext.GROUND) {
             ItemStack tridentInventory = new ItemStack(ErsItems.DRAGON_CLAW_HARPOON_INVENTORY.get());
             if (stack.isEnchanted()) {
-                ListTag enchantments = stack.getTag().getList("Enchantments", 10);
-                tridentInventory.addTagElement("Enchantments", enchantments);
+                tridentInventory.set(
+                        net.minecraft.core.component.DataComponents.ENCHANTMENTS,
+                        stack.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS));
             }
             Minecraft.getInstance()
                     .getItemRenderer()
@@ -72,7 +73,7 @@ public class ErsBWLRender extends BlockEntityWithoutLevelRenderer {
             VertexConsumer glintVertexBuilder = ItemRenderer.getFoilBufferDirect(
                     bufferIn, RenderType.entityCutoutNoCull(DragonClawHarpoonRender.LOCATION), false, stack.hasFoil());
             model.renderToBuffer(
-                    stackIn, glintVertexBuilder, combinedLightIn, combinedOverlayIn, 1.0F, 1.0F, 1.0F, 1.0F);
+                    stackIn, glintVertexBuilder, combinedLightIn, combinedOverlayIn, 0xFFFFFFFF);
             stackIn.popPose();
         }
     }

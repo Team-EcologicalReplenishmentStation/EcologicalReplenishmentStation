@@ -1,16 +1,25 @@
 package cn.aurorian.oasis.client.animator;
 
 import cn.aurorian.ers.client.animator.GeneralAnimator;
+import cn.aurorian.ers.client.animator.MountedHeadYaw;
 import cn.aurorian.oasis.entity.imperiovenatorregius.ImperiovenatorRegiusEntity;
 import java.util.List;
 import net.minecraft.util.Mth;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.constant.DataTickets;
-import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.model.data.EntityModelData;
 
 public class ImperiovenatorRegiusAnimator extends GeneralAnimator<ImperiovenatorRegiusEntity> {
+    private final MountedHeadYaw mountedHeadYaw = new MountedHeadYaw(75.0f, 12.0f);
+
+    @Override
+    public void tick() {
+        super.tick();
+        mountedHeadYaw.tick(entity);
+    }
+
     public ImperiovenatorRegiusAnimator(ImperiovenatorRegiusEntity entity) {
         super(entity);
     }
@@ -28,7 +37,8 @@ public class ImperiovenatorRegiusAnimator extends GeneralAnimator<Imperiovenator
         String[] boneNames = {"neck2", "neck3"};
         List<GeoBone> bones = getBonesByName(boneNames, model);
 
-        float netHeadYaw = (float) Math.toRadians(modelData.netHeadYaw());
+        float netHeadYaw = (float) Math.toRadians(mountedHeadYaw.getModelYaw(
+                entity, animationState.getPartialTick(), modelData.netHeadYaw()));
 
         float[] amplifier = {0.5f, 0.6f};
 

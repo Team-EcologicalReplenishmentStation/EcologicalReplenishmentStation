@@ -11,6 +11,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -43,12 +45,11 @@ public class SoulCubeBlock extends Block {
     }
 
     @Override
-    public @NotNull InteractionResult use(
+    protected @NotNull InteractionResult useWithoutItem(
             @NotNull BlockState state,
             @NotNull Level level,
             @NotNull BlockPos pos,
             @NotNull Player player,
-            @NotNull InteractionHand pHand,
             @NotNull BlockHitResult pHit) {
         if (player.getMainHandItem().is(Items.TOTEM_OF_UNDYING)) {
             if (!state.getValue(SoulCubeBlock.ACTIVE)) {
@@ -58,9 +59,11 @@ public class SoulCubeBlock extends Block {
                 level.setBlockAndUpdate(pos, newState);
 
                 ItemStack gift = new ItemStack(ErsItems.SOUL_CUBE_GIFT.get());
-                gift.getOrCreateTag().putInt("X", pos.getX());
-                gift.getOrCreateTag().putInt("Y", pos.getY());
-                gift.getOrCreateTag().putInt("Z", pos.getZ());
+                CustomData.update(DataComponents.CUSTOM_DATA, gift, tag -> {
+                    tag.putInt("X", pos.getX());
+                    tag.putInt("Y", pos.getY());
+                    tag.putInt("Z", pos.getZ());
+                });
 
                 level.addFreshEntity(new ItemEntity(level, pos.getX(), pos.getY(), pos.getZ(), gift));
                 return InteractionResult.SUCCESS;

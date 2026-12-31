@@ -2,13 +2,19 @@ package cn.aurorian.ers.entity;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.syncher.EntityDataSerializer;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.jetbrains.annotations.NotNull;
 
 public class MobAttackSerializer implements EntityDataSerializer<MobAttack> {
     @Override
+    public StreamCodec<? super RegistryFriendlyByteBuf, MobAttack> codec() {
+        return StreamCodec.of(this::write, this::read);
+    }
+
     public void write(FriendlyByteBuf buffer, MobAttack attack) {
         ErsAttackType type = attack.getType();
         if (type instanceof AttackType attackType) {
@@ -30,7 +36,6 @@ public class MobAttackSerializer implements EntityDataSerializer<MobAttack> {
         buffer.writeBoolean(attack.triggered);
     }
 
-    @Override
     public @NotNull MobAttack read(FriendlyByteBuf buffer) {
         ErsAttackType type;
         if (buffer.readBoolean()) {

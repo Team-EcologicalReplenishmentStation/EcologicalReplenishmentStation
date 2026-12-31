@@ -3,61 +3,50 @@ package cn.aurorian.ers.item.weapon;
 import cn.aurorian.ers.client.render.item.ErsBWLRender;
 import cn.aurorian.ers.entity.projectile.DragonClawHarpoonEntity;
 import cn.aurorian.ers.init.ErsItems;
-import com.google.common.collect.ImmutableMultimap;
-import com.google.common.collect.Multimap;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
-import net.minecraftforge.common.util.NonNullLazy;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import java.util.function.Supplier;
+import com.google.common.base.Suppliers;
 import org.jetbrains.annotations.NotNull;
 
 public class DragonClawHarpoon extends TridentItem {
     public DragonClawHarpoon(Properties pProperties) {
-        super(pProperties);
-        ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
-        builder.put(
-                Attributes.ATTACK_DAMAGE,
-                new AttributeModifier(
-                        BASE_ATTACK_DAMAGE_UUID, "Tool modifier", 10.0D, AttributeModifier.Operation.ADDITION));
-        builder.put(
-                Attributes.ATTACK_SPEED,
-                new AttributeModifier(
-                        BASE_ATTACK_SPEED_UUID, "Tool modifier", -2.9F, AttributeModifier.Operation.ADDITION));
-        this.defaultModifiers = builder.build();
-    }
-
-    private final Multimap<Attribute, AttributeModifier> defaultModifiers;
-
-    public @NotNull Multimap<Attribute, AttributeModifier> getDefaultAttributeModifiers(
-            @NotNull EquipmentSlot pEquipmentSlot) {
-        return pEquipmentSlot == EquipmentSlot.MAINHAND
-                ? this.defaultModifiers
-                : super.getDefaultAttributeModifiers(pEquipmentSlot);
+        super(pProperties.attributes(ItemAttributeModifiers.builder()
+                .add(
+                        Attributes.ATTACK_DAMAGE,
+                        new AttributeModifier(BASE_ATTACK_DAMAGE_ID, 10.0D, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .add(
+                        Attributes.ATTACK_SPEED,
+                        new AttributeModifier(BASE_ATTACK_SPEED_ID, -2.9F, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .build()));
     }
 
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
         consumer.accept(new IClientItemExtensions() {
-            static final NonNullLazy<BlockEntityWithoutLevelRenderer> renderer = NonNullLazy.of(() -> new ErsBWLRender(
+            static final Supplier<BlockEntityWithoutLevelRenderer> renderer = Suppliers.memoize(() -> new ErsBWLRender(
                     Minecraft.getInstance().getBlockEntityRenderDispatcher(),
                     Minecraft.getInstance().getEntityModels()));
 
@@ -72,13 +61,12 @@ public class DragonClawHarpoon extends TridentItem {
     public void releaseUsing(
             @NotNull ItemStack pStack, @NotNull Level pLevel, @NotNull LivingEntity pEntityLiving, int pTimeLeft) {
         if (pEntityLiving instanceof Player $$4) {
-            int $$5 = this.getUseDuration(pStack) - pTimeLeft;
+            int $$5 = this.getUseDuration(pStack, pEntityLiving) - pTimeLeft;
             if ($$5 >= 10) {
-                int $$6 = EnchantmentHelper.getRiptide(pStack);
+                float $$6 = EnchantmentHelper.getTridentSpinAttackStrength(pStack, $$4);
                 if ($$6 <= 0 || $$4.isInWaterOrRain()) {
                     if (!pLevel.isClientSide) {
-                        pStack.hurtAndBreak(
-                                1, $$4, (p_43388_) -> p_43388_.broadcastBreakEvent(pEntityLiving.getUsedItemHand()));
+                        pStack.hurtAndBreak(1, $$4, LivingEntity.getSlotForHand(pEntityLiving.getUsedItemHand()));
                         if ($$6 == 0) {
                             DragonClawHarpoonEntity $$7 = new DragonClawHarpoonEntity(pLevel, $$4, pStack);
                             $$7.shootFromRotation(
@@ -88,7 +76,7 @@ public class DragonClawHarpoon extends TridentItem {
                             }
 
                             pLevel.addFreshEntity($$7);
-                            pLevel.playSound(null, $$7, SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 1.0F, 1.0F);
+                            pLevel.playSound(null, $$7, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
                             if (!$$4.getAbilities().instabuild) {
                                 $$4.getInventory().removeItem(pStack);
                             }
@@ -108,12 +96,12 @@ public class DragonClawHarpoon extends TridentItem {
                         $$11 *= $$14 / $$13;
                         $$12 *= $$14 / $$13;
                         $$4.push($$10, $$11, $$12);
-                        $$4.startAutoSpinAttack(20);
+                        $$4.startAutoSpinAttack(20, 8.0F, pStack);
                         if ($$4.onGround()) {
                             $$4.move(MoverType.SELF, new Vec3(0.0, 1.1999999284744263, 0.0));
                         }
 
-                        SoundEvent $$18;
+                        net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> $$18;
                         if ($$6 >= 3) {
                             $$18 = SoundEvents.TRIDENT_RIPTIDE_3;
                         } else if ($$6 == 2) {
@@ -122,7 +110,7 @@ public class DragonClawHarpoon extends TridentItem {
                             $$18 = SoundEvents.TRIDENT_RIPTIDE_1;
                         }
 
-                        pLevel.playSound(null, $$4, $$18, SoundSource.PLAYERS, 1.0F, 1.0F);
+                        pLevel.playSound(null, $$4, $$18.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
                     }
                 }
             }

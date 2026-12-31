@@ -13,20 +13,21 @@ public class AphrodisiacEffect extends MobEffect {
     }
 
     @Override
-    public void applyEffectTick(@NotNull LivingEntity pLivingEntity, int pAmplifier) {
+    public boolean applyEffectTick(@NotNull LivingEntity pLivingEntity, int pAmplifier) {
         if (pLivingEntity instanceof Player player && player.isSleeping()) {
             player.stopSleeping();
         }
 
         if (ErsUtils.updateSkyBrightness(pLivingEntity.level()) < 4) {
-            this.removeAttributeModifiers(pLivingEntity, pLivingEntity.getAttributes(), pAmplifier);
+            this.removeAttributeModifiers(pLivingEntity.getAttributes());
         } else {
-            this.addAttributeModifiers(pLivingEntity, pLivingEntity.getAttributes(), pAmplifier);
+            this.addAttributeModifiers(pLivingEntity.getAttributes(), pAmplifier);
         }
+        return true;
     }
 
     @Override
-    public boolean isDurationEffectTick(int duration, int amplifier) {
+    public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
         return duration % 40 == 0;
     }
 }

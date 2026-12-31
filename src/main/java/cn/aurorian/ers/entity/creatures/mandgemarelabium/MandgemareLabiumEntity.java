@@ -1,12 +1,12 @@
 package cn.aurorian.ers.entity.creatures.mandgemarelabium;
 
 import cn.aurorian.ers.client.animator.GeneralAnimator;
-import cn.aurorian.ers.client.animator.MandgemareLabiumAnimator;
+import cn.aurorian.ers.client.animator.instance.MandgemareLabiumAnimator;
 import cn.aurorian.ers.entity.ErsEntity;
+import cn.aurorian.ers.entity.ErsWaterAnimal;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.HasGender;
 import cn.aurorian.ers.entity.SpawnVariant;
-import cn.aurorian.ers.entity.creatures.ErsWaterAnimal;
 import cn.aurorian.ers.entity.creatures.mandgemarelabium.ai.LabiumFightGoal;
 import cn.aurorian.ers.init.ErsItems;
 import com.mojang.serialization.Codec;
@@ -36,15 +36,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class MandgemareLabiumEntity extends ErsWaterAnimal
@@ -102,15 +102,15 @@ public class MandgemareLabiumEntity extends ErsWaterAnimal
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(GENDER, false);
-        this.entityData.define(DATA_VARIANT, 0);
-        this.entityData.define(DATA_MARKING, 0);
-        this.entityData.define(DATA_TAIL, 0);
-        this.entityData.define(DATA_FIGURE, 0);
-        this.entityData.define(FORCE, 0);
-        this.entityData.define(COMPLETE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(GENDER, false);
+        builder.define(DATA_VARIANT, 0);
+        builder.define(DATA_MARKING, 0);
+        builder.define(DATA_TAIL, 0);
+        builder.define(DATA_FIGURE, 0);
+        builder.define(FORCE, 0);
+        builder.define(COMPLETE, 0);
     }
 
     @Override
@@ -135,7 +135,7 @@ public class MandgemareLabiumEntity extends ErsWaterAnimal
 
     @Override
     public void saveToBucketTag(ItemStack pStack) {
-        this.addAdditionalSaveData(pStack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, pStack, this::addAdditionalSaveData);
     }
 
     @Override
@@ -184,7 +184,7 @@ public class MandgemareLabiumEntity extends ErsWaterAnimal
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 6.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.4)
-                .add(ForgeMod.SWIM_SPEED.get(), 0.5);
+                .add(NeoForgeMod.SWIM_SPEED, 0.5);
     }
 
     @Override
@@ -257,9 +257,10 @@ public class MandgemareLabiumEntity extends ErsWaterAnimal
         this.goalSelector.addGoal(2, new LabiumFightGoal(this, 2f));
     }
 
-    private static final UUID SPEED_MODIFIER_SPRINTING_UUID = UUID.fromString("662A6B8D-DA3E-4C1C-8813-96EA6097278D");
+    private static final net.minecraft.resources.ResourceLocation SPEED_MODIFIER_SPRINTING_UUID =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ers", "sprinting_speed_boost");
     private static final AttributeModifier SPEED_MODIFIER_SPRINTING = new AttributeModifier(
-            SPEED_MODIFIER_SPRINTING_UUID, "Sprinting speed boost", 2.0D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+            SPEED_MODIFIER_SPRINTING_UUID, 2.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
     @Override
     public void setSprinting(boolean pSprinting) {
@@ -323,8 +324,7 @@ public class MandgemareLabiumEntity extends ErsWaterAnimal
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
             return pSpawnData;
         } else {
@@ -341,7 +341,7 @@ public class MandgemareLabiumEntity extends ErsWaterAnimal
             }
         }
 
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     public enum Figures {

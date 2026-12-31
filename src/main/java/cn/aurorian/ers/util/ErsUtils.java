@@ -32,7 +32,12 @@ public class ErsUtils {
     }
 
     public static boolean isMoving(Mob mob) {
-        return mob.getX() != mob.xOld || mob.getZ() != mob.zOld;
+        return isMoving(mob.getX() - mob.xOld, mob.getZ() - mob.zOld);
+    }
+
+    public static boolean isMoving(double deltaX, double deltaZ) {
+        // Ignore sub-millimetre position corrections from network interpolation.
+        return deltaX * deltaX + deltaZ * deltaZ > 1.0E-6D;
     }
 
     public static float rotlerp(float pSourceAngle, float pTargetAngle, float pMaximumChange) {

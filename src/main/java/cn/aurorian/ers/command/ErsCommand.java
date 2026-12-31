@@ -3,23 +3,40 @@ package cn.aurorian.ers.command;
 import cn.aurorian.ers.entity.AttackType;
 import cn.aurorian.ers.entity.ErsTamable;
 import cn.aurorian.ers.entity.ErsTamableVehicle;
+import cn.aurorian.ers.init.ErsAttachments;
+import cn.aurorian.ers.quest.CreatureQuest;
+import cn.aurorian.ers.quest.CreatureQuests;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.Collection;
+import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.VariantHolder;
 
 public class ErsCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("ers")
+        var root = dispatcher.register(Commands.literal("ers")
                 .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("refresh_quests")
+                        .executes(context -> refreshQuests(context.getSource(),
+                                List.of(context.getSource().getPlayerOrException())))
+                        .then(Commands.argument("targets", EntityArgument.players())
+                                .executes(context -> refreshQuests(context.getSource(),
+                                        EntityArgument.getPlayers(context, "targets")))))
+                .then(Commands.literal("taming_level")
+                        .then(Commands.argument("target", EntityArgument.player())
+                                .executes(context -> tamingLevel(context, false))
+                                .then(Commands.argument("level", IntegerArgumentType.integer(0))
+                                        .executes(context -> tamingLevel(context, true)))))
                 .then(Commands.literal("age")
                         .then(Commands.argument("target", EntityArgument.entity())
                                 .then(Commands.argument("days", IntegerArgumentType.integer(0))
@@ -50,6 +67,23 @@ public class ErsCommand {
                                 .then(Commands.argument("state", StringArgumentType.string())
                                         .executes(context -> executeAttack(
                                                 context, EntityArgument.getEntity(context, "target")))))));
+    }
+
+    private static int refreshQuests(CommandSourceStack source, Collection<ServerPlayer> targets) {
+        int refreshed = targets.stream().mapToInt(CreatureQuests::refreshAll).sum();
+        int protectedRows = targets.size() * CreatureQuest.ROWS - refreshed;
+        source.sendSuccess(() -> Component.translatable("commands.ers.refresh_quests", refreshed, protectedRows), true);
+        return targets.size();
+    }
+
+    private static int tamingLevel(CommandContext<CommandSourceStack> context, boolean set)
+            throws CommandSyntaxException {
+        var player = EntityArgument.getPlayer(context, "target");
+        if (set) ErsAttachments.setTamingLevel(player, IntegerArgumentType.getInteger(context, "level"));
+        int level = player.getData(ErsAttachments.TAMING_LEVEL);
+        context.getSource().sendSuccess(
+                () -> Component.translatable("commands.ers.taming_level", player.getName(), level), set);
+        return level;
     }
 
     private static int executeAttack(CommandContext<CommandSourceStack> context, Entity target) {

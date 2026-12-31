@@ -18,13 +18,11 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.IPlantable;
-import net.minecraftforge.common.PlantType;
+import net.neoforged.neoforge.common.CommonHooks;
 import org.jetbrains.annotations.NotNull;
 
 @SuppressWarnings("deprecation")
-public class EquisetumBlock extends Block implements IPlantable {
+public class EquisetumBlock extends Block {
     public static final IntegerProperty AGE = BlockStateProperties.AGE_15;
     public static final IntegerProperty FLOWER = IntegerProperty.create("flower", 0, 3);
 
@@ -68,7 +66,7 @@ public class EquisetumBlock extends Block implements IPlantable {
     @Override
     public boolean canSurvive(@NotNull BlockState pState, LevelReader pLevel, BlockPos pPos) {
         BlockState soil = pLevel.getBlockState(pPos.below());
-        if (soil.canSustainPlant(pLevel, pPos.below(), Direction.UP, this)) {
+        if (soil.is(BlockTags.DIRT) || soil.is(BlockTags.SAND)) {
             return true;
         } else {
             BlockState blockstate = pLevel.getBlockState(pPos.below());
@@ -122,7 +120,7 @@ public class EquisetumBlock extends Block implements IPlantable {
 
             if (i < 8) {
                 int j = pState.getValue(AGE);
-                if (ForgeHooks.onCropsGrowPre(pLevel, pPos, pState, true)) {
+                if (CommonHooks.canCropGrow(pLevel, pPos, pState, true)) {
                     if (j == 15) {
                         BlockState growing = this.defaultBlockState();
                         if (pRandom.nextFloat() < 0.5F)
@@ -135,7 +133,7 @@ public class EquisetumBlock extends Block implements IPlantable {
                             }
                         }
                         pLevel.setBlockAndUpdate(pPos.above(), growing);
-                        ForgeHooks.onCropsGrowPost(pLevel, pPos.above(), growing);
+                        CommonHooks.fireCropGrowPost(pLevel, pPos.above(), growing);
                         pLevel.setBlock(pPos, pState.setValue(AGE, 0), 4);
                     } else {
                         pLevel.setBlock(pPos, pState.setValue(AGE, j + 1), 4);
@@ -145,16 +143,8 @@ public class EquisetumBlock extends Block implements IPlantable {
         }
     }
 
-    @Override
-    public BlockState getPlant(BlockGetter blockGetter, BlockPos blockPos) {
-        return this.defaultBlockState();
-    }
-
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> pBuilder) {
         pBuilder.add(AGE).add(FLOWER);
     }
 
-    public PlantType getPlantType(BlockGetter world, BlockPos pos) {
-        return PlantType.BEACH;
-    }
 }

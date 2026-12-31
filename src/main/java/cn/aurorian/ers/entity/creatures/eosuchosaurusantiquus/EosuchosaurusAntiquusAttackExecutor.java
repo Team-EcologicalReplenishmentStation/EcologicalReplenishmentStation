@@ -1,5 +1,6 @@
 package cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus;
 
+import cn.aurorian.ers.api.hitbox.AttackHit;
 import cn.aurorian.ers.effect.ErsBleedingEffect;
 import cn.aurorian.ers.entity.AttackType;
 import cn.aurorian.ers.entity.MobAttack;
@@ -7,7 +8,7 @@ import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.util.ErsUtils;
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -23,8 +24,6 @@ public class EosuchosaurusAntiquusAttackExecutor {
     }
 
     public void executeAttack(MobAttack attack, EosuchosaurusAntiquusEntity mount) {
-        if (!mount.isVehicle()) return;
-
         if (attack.animatorTick == AttackType.ANTIQUUS_ATTACK.getAnimationLength() - 9) {
             double range = 1.4 * mount.getRenderSize();
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE);
@@ -34,20 +33,16 @@ public class EosuchosaurusAntiquusAttackExecutor {
             double y = mount.getY() + foodPos.y;
             double z = mount.getZ() + foodPos.z;
 
-            List<Entity> entities = mount.level()
-                    .getEntities(
-                            mount,
+            List<AttackHit> entities = AttackHit.find(mount,
                             new AABB(x - range, y - range, z - range, x + range * 0.7, y + range, z + range * 0.7),
-                            entity -> entity instanceof LivingEntity
-                                    && entity != mount
-                                    && entity != mount.getControllingPassenger()
+                            entity -> entity != mount.getControllingPassenger()
                                     && entity != mount.getOwner());
 
-            for (Entity entity : entities) {
-                if (entity instanceof LivingEntity living) {
-                    living.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                    ErsBleedingEffect.giveBleedingEffect(living, 2);
-                }
+            for (AttackHit hit : entities) {
+                LivingEntity living = hit.target();
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
+                ErsBleedingEffect.giveBleedingEffect(living, 2);
+                mount.setBloody(true);
             }
         }
     }
@@ -63,15 +58,14 @@ public class EosuchosaurusAntiquusAttackExecutor {
             AABB attackBox = new AABB(
                     startX - range, startY - range, startZ - range, startX + range, startY + range, startZ + range);
 
-            List<Entity> entities =
-                    mount.level().getEntities(mount, attackBox, entity -> entity instanceof LivingEntity);
+            List<AttackHit> entities = AttackHit.find(mount, attackBox);
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.2;
-            for (Entity target : entities) {
-                if (target.equals(mount.getControllingPassenger())) continue;
-                if (target instanceof LivingEntity livingEntity) {
-                    livingEntity.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                    ErsBleedingEffect.giveBleedingEffect(livingEntity, 2);
-                }
+            for (AttackHit hit : entities) {
+                LivingEntity livingEntity = hit.target();
+                if (livingEntity.equals(mount.getControllingPassenger())) continue;
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
+                ErsBleedingEffect.giveBleedingEffect(livingEntity, 2);
+                mount.setBloody(true);
             }
         }
 
@@ -80,7 +74,11 @@ public class EosuchosaurusAntiquusAttackExecutor {
             attack.turningAttackDirection =
                     Objects.requireNonNullElse(player, mount).getLookAngle().normalize();
 
-            if (Objects.requireNonNullElse(player, mount).getYHeadRot() > mount.yBodyRot) {
+            float playerYaw = Objects.requireNonNullElse(player, mount).getYHeadRot();
+            float bodyYaw = mount.yBodyRot;
+            float yawDiff = Mth.wrapDegrees(playerYaw - bodyYaw);
+
+            if (yawDiff > 0) {
                 mount.triggerAnim("attack", "right_attack");
             } else {
                 mount.triggerAnim("attack", "left_attack");

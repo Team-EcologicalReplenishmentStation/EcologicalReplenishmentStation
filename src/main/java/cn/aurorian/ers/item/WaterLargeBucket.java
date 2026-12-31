@@ -1,7 +1,6 @@
 package cn.aurorian.ers.item;
 
 import cn.aurorian.ers.init.ErsItems;
-import java.util.function.Supplier;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,18 +20,14 @@ import net.minecraft.world.phys.HitResult;
 
 public class WaterLargeBucket extends BucketItem {
 
-    public WaterLargeBucket(Supplier<? extends Fluid> supplier, Properties builder) {
-        super(supplier, builder);
+    public WaterLargeBucket(Fluid fluid, Properties builder) {
+        super(fluid, builder);
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         BlockHitResult blockhitresult = getPlayerPOVHitResult(pLevel, pPlayer, ClipContext.Fluid.NONE);
-        InteractionResultHolder<ItemStack> ret =
-                net.minecraftforge.event.ForgeEventFactory.onBucketUse(pPlayer, pLevel, itemstack, blockhitresult);
-        if (ret != null) return ret;
-
         if (blockhitresult.getType() == HitResult.Type.MISS) {
             return InteractionResultHolder.pass(itemstack);
         } else if (blockhitresult.getType() != HitResult.Type.BLOCK) {
@@ -44,7 +39,7 @@ public class WaterLargeBucket extends BucketItem {
 
             if (pLevel.mayInteract(pPlayer, blockpos) && pPlayer.mayUseItemAt(blockpos1, direction, itemstack)) {
                 BlockState blockstate = pLevel.getBlockState(blockpos);
-                BlockPos blockpos2 = canBlockContainFluid(pLevel, blockpos, blockstate) ? blockpos : blockpos1;
+                BlockPos blockpos2 = canBlockContainFluid(pPlayer, pLevel, blockpos, blockstate) ? blockpos : blockpos1;
 
                 if (this.emptyContents(pPlayer, pLevel, blockpos2, blockhitresult, itemstack)) {
                     this.checkExtraContent(pPlayer, pLevel, itemstack, blockpos2);

@@ -4,7 +4,7 @@ import cn.aurorian.ers.molang.ErsMolang;
 import cn.aurorian.oasis.Oasis;
 import cn.aurorian.oasis.entity.tubunasusclyderotunda.TubunasusClyderotundaEntity;
 import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.core.molang.MolangParser;
+import software.bernie.geckolib.loading.math.MathParser;
 
 public class ClyderotundaModel extends OasisModel<TubunasusClyderotundaEntity> {
     @Override
@@ -37,16 +37,17 @@ public class ClyderotundaModel extends OasisModel<TubunasusClyderotundaEntity> {
     }
 
     @Override
-    public void applyMolangQueries(TubunasusClyderotundaEntity animatable, double animTime) {
-        super.applyMolangQueries(animatable, animTime);
-        MolangParser parser = MolangParser.INSTANCE;
+    public void applyMolangQueries(software.bernie.geckolib.animation.AnimationState<TubunasusClyderotundaEntity> animationState, double animTime) {
+        super.applyMolangQueries(animationState, animTime);
+        TubunasusClyderotundaEntity animatable = animationState.getAnimatable();
+        MathParser parser = new MathParser();
         if (animatable.getRotDirection().isNone()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 0);
+            parser.setVariable(ErsMolang.V_TURN, () -> 0);
         } else if (animatable.getRotDirection().isRight()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 40);
+            parser.setVariable(ErsMolang.V_TURN, () -> 40);
 
         } else if (animatable.getRotDirection().isLeft()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> -40);
+            parser.setVariable(ErsMolang.V_TURN, () -> -40);
         }
     }
 }

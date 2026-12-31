@@ -16,13 +16,19 @@ import org.jetbrains.annotations.NotNull;
  *
  * <ul>
  *   <li>{@link #addEntitySlots()} — 添加实体专属槽位
- *   <li>{@link #getEntitySlotCount()} — 返回实体槽总数（用于 quickMoveStack 边界计算）
- *   <li>{@link #moveToEntitySlots(ItemStack, ItemStack)} — 处理 Shift+Click 时将物品移入实体槽的逻辑
+ *   <li>{@link #getEntitySlotCount()} — 返回实体槽总数（供自定义快速移动逻辑使用）
+ *   <li>{@link #moveToEntitySlots(ItemStack, ItemStack)} — 供自定义快速移动逻辑使用，默认按槽位规则移动
  * </ul>
  */
 public abstract class AbstractMountContainerMenu<T extends ErsTamableVehicle<?>> extends AbstractContainerMenu {
 
     public final T entity;
+    boolean flutePreview;
+
+    public final boolean isFlutePreview() {
+        return flutePreview;
+    }
+
     protected static final int PLAYER_INV_X = 8;
     protected static final int PLAYER_INV_Y = 84;
 
@@ -80,31 +86,15 @@ public abstract class AbstractMountContainerMenu<T extends ErsTamableVehicle<?>>
             ItemStack slotStack = slot.getItem();
             itemstack = slotStack.copy();
 
-            int entitySlotCount = getEntitySlotCount();
-            int playerInvEnd = entitySlotCount + 27;
-            int playerHotbarEnd = playerInvEnd + 9;
-
-            if (pIndex < entitySlotCount) {
-                // 实体槽 → 玩家背包/快捷栏
-                if (!this.moveItemStackTo(slotStack, entitySlotCount, playerHotbarEnd, true)) {
-                    return ItemStack.EMPTY;
-                }
-            } else {
-                // 玩家背包/快捷栏 → 实体槽 / 背包内互移
-                ItemStack currentItem = slotStack.copy();
-                if (!moveToEntitySlots(currentItem, slotStack)) {
-                    if (pIndex < playerInvEnd) {
-                        if (!this.moveItemStackTo(slotStack, playerInvEnd, playerHotbarEnd, false)) {
-                            return ItemStack.EMPTY;
-                        }
-                    } else if (pIndex < playerHotbarEnd) {
-                        if (!this.moveItemStackTo(slotStack, entitySlotCount, playerInvEnd, false)) {
-                            return ItemStack.EMPTY;
-                        }
-                    } else {
-                        return ItemStack.EMPTY;
-                    }
-                }
+            // addPlayerSlots registers the 27 inventory and 9 hotbar slots first.
+            // Use the actual slot list because elite and storage variants differ in size.
+            if (pIndex >= 36) {
+                if (!moveItemStackTo(slotStack, 0, 36, true)) return ItemStack.EMPTY;
+            } else if (!moveItemStackTo(slotStack, 36, slots.size(), false)) {
+                boolean moved = pIndex < 27
+                        ? moveItemStackTo(slotStack, 27, 36, false)
+                        : moveItemStackTo(slotStack, 0, 27, false);
+                if (!moved) return ItemStack.EMPTY;
             }
 
             if (slotStack.isEmpty()) {
@@ -124,6 +114,6 @@ public abstract class AbstractMountContainerMenu<T extends ErsTamableVehicle<?>>
 
     @Override
     public boolean stillValid(@NotNull Player pPlayer) {
-        return true;
+        return !entity.isSoul() || (entity.isAlive() && pPlayer.getUUID().equals(entity.getOwnerUUID()));
     }
 }

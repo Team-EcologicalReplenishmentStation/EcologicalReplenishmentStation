@@ -10,32 +10,43 @@ import cn.aurorian.ers.client.render.block.ArtifacialNestRender;
 import cn.aurorian.ers.client.render.block.ErsBlockRenderer;
 import cn.aurorian.ers.client.render.block.FecesRender;
 import cn.aurorian.ers.client.render.entity.*;
+import cn.aurorian.ers.client.render.entity.PterochirusDuxRender;
 import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.inventory.AquicornisDinosauriformisScreen;
 import cn.aurorian.ers.entity.creatures.cristatodromeusbrachypterus.inventory.CristatodromeusBrachypterusScreen;
 import cn.aurorian.ers.entity.creatures.dentisauruslongirostris.inventory.DentisaurusLongirostrisScreen;
 import cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus.inventory.EosuchosaurusAntiquusScreen;
+import cn.aurorian.ers.entity.creatures.pterochirusdux.inventory.PterochirusDuxScreen;
 import cn.aurorian.ers.entity.creatures.terridensaurussaevus.inventory.TerridensaurusSaevusScreen;
 import cn.aurorian.ers.init.ErsBlockEntities;
 import cn.aurorian.ers.init.ErsContainers;
 import cn.aurorian.ers.init.ErsEntities;
 import cn.aurorian.ers.init.ErsKeyBindings;
-import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
-@Mod.EventBusSubscriber(
+@EventBusSubscriber(
         modid = EcologicalReplenishmentStation.MODID,
-        bus = Mod.EventBusSubscriber.Bus.MOD,
         value = Dist.CLIENT)
 public final class ClientModListener {
     @SubscribeEvent
+    public static void registerReloadListeners(final RegisterClientReloadListenersEvent event) {
+        // ResourceManager is reused across F3+T reloads, so identity checks are insufficient.
+        event.registerReloadListener((ResourceManagerReloadListener) manager -> ErsAnimationCache.clear());
+    }
+
+    @SubscribeEvent
     public static void registerRenderers(final EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ErsEntities.SUB_HITBOX.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(ErsEntities.DENTISAURUS_LONGIROSTRIS.get(), SwampDragonRender::new);
         event.registerEntityRenderer(
                 ErsEntities.AQUICORNIS_DINOSAURIFORMIS.get(), AquicornisDinosauriformisRender::new);
@@ -65,9 +76,7 @@ public final class ClientModListener {
                 ErsEntities.ECHINOMORPHUS_CONVERGENS.get(),
                 (EntityRendererProvider.Context context) ->
                         new ErsRenderer<>(context, new EchinomorphusConvergensModel(), 0));
-        event.registerEntityRenderer(
-                ErsEntities.PTEROCHIRUS_DUX.get(),
-                (EntityRendererProvider.Context context) -> new ErsRenderer<>(context, 5));
+        event.registerEntityRenderer(ErsEntities.PTEROCHIRUS_DUX.get(), PterochirusDuxRender::new);
         event.registerEntityRenderer(
                 ErsEntities.REMIPES_SICARIUS.get(),
                 (EntityRendererProvider.Context context) -> new ErsRenderer<>(context, 15));
@@ -109,6 +118,12 @@ public final class ClientModListener {
                 ErsBlockEntities.ANTIQUUS_NEST_BLOCK_ENTITY.get(),
                 (BlockEntityRendererProvider.Context context) -> new ErsBlockRenderer<>());
         event.registerBlockEntityRenderer(
+                ErsBlockEntities.BRACHYPTERUS_NEST_BLOCK_ENTITY.get(),
+                (BlockEntityRendererProvider.Context context) -> new ErsBlockRenderer<>());
+        event.registerBlockEntityRenderer(
+                ErsBlockEntities.DUX_NEST_BLOCK_ENTITY.get(),
+                (BlockEntityRendererProvider.Context context) -> new ErsBlockRenderer<>());
+        event.registerBlockEntityRenderer(
                 ErsBlockEntities.ARTIFICIAL_NEST_BLOCK_ENTITY.get(),
                 (BlockEntityRendererProvider.Context context) -> new ArtifacialNestRender());
 
@@ -121,18 +136,13 @@ public final class ClientModListener {
     }
 
     @SubscribeEvent
-    public static void registerContainers(final FMLClientSetupEvent event) {
-        // 注册GUI
-        event.enqueueWork(() ->
-                MenuScreens.register(ErsContainers.SWAMP_DRAGON_CONTAINER.get(), DentisaurusLongirostrisScreen::new));
-        event.enqueueWork(() -> MenuScreens.register(
-                ErsContainers.AQUICORNIS_DINOSAURIFORMIS_CONTAINER.get(), AquicornisDinosauriformisScreen::new));
-        event.enqueueWork(() ->
-                MenuScreens.register(ErsContainers.TERRIDENS_SAEVUS_CONTAINER.get(), TerridensaurusSaevusScreen::new));
-        event.enqueueWork(() -> MenuScreens.register(
-                ErsContainers.EOSUCHOSAURUS_ANTIQUUS_CONTAINER.get(), EosuchosaurusAntiquusScreen::new));
-        event.enqueueWork(() -> MenuScreens.register(
-                ErsContainers.CRISTATODROMEUS_BRACHYPTERUS_CONTAINER.get(), CristatodromeusBrachypterusScreen::new));
+    public static void registerContainers(final RegisterMenuScreensEvent event) {
+        event.register(ErsContainers.SWAMP_DRAGON_CONTAINER.get(), DentisaurusLongirostrisScreen::new);
+        event.register(ErsContainers.AQUICORNIS_DINOSAURIFORMIS_CONTAINER.get(), AquicornisDinosauriformisScreen::new);
+        event.register(ErsContainers.TERRIDENS_SAEVUS_CONTAINER.get(), TerridensaurusSaevusScreen::new);
+        event.register(ErsContainers.EOSUCHOSAURUS_ANTIQUUS_CONTAINER.get(), EosuchosaurusAntiquusScreen::new);
+        event.register(ErsContainers.CRISTATODROMEUS_BRACHYPTERUS_CONTAINER.get(), CristatodromeusBrachypterusScreen::new);
+        event.register(ErsContainers.PTEROCHIRUS_DUX_CONTAINER.get(), PterochirusDuxScreen::new);
     }
 
     @SubscribeEvent

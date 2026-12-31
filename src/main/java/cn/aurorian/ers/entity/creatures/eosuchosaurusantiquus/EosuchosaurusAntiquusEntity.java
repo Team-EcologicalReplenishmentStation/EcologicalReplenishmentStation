@@ -1,24 +1,32 @@
 package cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus;
 
-import cn.aurorian.ers.client.animator.EosuchosaurusAntiquusAnimator;
+import cn.aurorian.ers.entity.Feedable;
+import cn.aurorian.ers.EcologicalReplenishmentStation;
+import cn.aurorian.ers.api.ProjectileDeflector;
+import cn.aurorian.ers.api.hitbox.GeckoHitboxProfile;
+import cn.aurorian.ers.api.hitbox.GeckoHitboxProfile.Region;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
+import cn.aurorian.ers.client.animator.instance.EosuchosaurusAntiquusAnimator;
 import cn.aurorian.ers.entity.*;
+import cn.aurorian.ers.entity.ai.ErsSleepController.Schedule;
 import cn.aurorian.ers.entity.ai.ErsTamableLookAtPlayerGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.MobFollowOwnerGoal;
+import cn.aurorian.ers.entity.ai.goal.MobWaterAvoidingRandomStrollGoal;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
 import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
 import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.AquicornisDinosauriformisEntity;
 import cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus.ai.EosuchosaurusAntiquusAttackGoal;
 import cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus.inventory.EosuchosaurusAntiquusMenuProvider;
+import cn.aurorian.ers.block.NestBlock;
 import cn.aurorian.ers.init.ErsBlocks;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.util.SimpleAnimationSpeedHandler;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
-import cn.aurorian.ers.util.TickHelper;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Set;
@@ -46,44 +54,57 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.animal.*;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
-public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<EosuchosaurusAntiquusEntity>
-        implements ContainerListener, HasCustomInventoryScreen, VariantHolder<EosuchosaurusAntiquusEntity.Variant> {
+public class EosuchosaurusAntiquusEntity extends ErsGeckoHitboxVehicle<EosuchosaurusAntiquusEntity>
+        implements ContainerListener,
+                HasCustomInventoryScreen,
+                ProjectileDeflector,
+                VariantHolder<EosuchosaurusAntiquusEntity.Variant>, Feedable {
+    private static final GeckoHitboxProfile HITBOX_PROFILE = GeckoHitboxProfile.forEntityModels(
+            EosuchosaurusAntiquusEntity.class, EcologicalReplenishmentStation.prefix("eosuchosaurus_antiquus"),
+            false, List.of(
+                    new Region("head", "neck", "neck2", "throat", "head", "jaw"),
+                    new Region("torso", "body_up", "chest", "left_fin", "left_fin3", "left_fin4",
+                            "right_fin", "right_fin3", "right_fin4",
+                            "left_hand", "left_handB", "left_hand2", "left_finger", "left_finger2", "left_finger3",
+                            "right_hand", "right_handB", "right_hand2", "right_finger", "right_finger2", "right_finger3"),
+                    new Region("hind_legs",
+                            "left_leg", "left_legB", "left_legC", "left_foot", "left_toe", "left_toe2", "left_toe3",
+                            "right_leg", "right_legB", "right_legC", "right_foot", "right_toe", "right_toe2", "right_toe3"),
+                    new Region("tail_base", 0.05F, "tail", "tail2", "tail3"),
+                    new Region("tail_tip", 0.05F, "tail4", "tail5", "tail6")));
 
     private static final Set<Class<? extends Entity>> PREY_TYPES =
             Set.of(Pig.class, Cow.class, Sheep.class, Chicken.class, AquicornisDinosauriformisEntity.class);
 
     public EosuchosaurusAntiquusEntity(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
-        super(pEntityType, pLevel);
+        super(pEntityType, pLevel, HITBOX_PROFILE, new ModelOrientation(-60, -60, 0, 7, 0, 0));
         switchNavigator(true);
         animator = new EosuchosaurusAntiquusAnimator(this);
-        this.setMaxUpStep(1.5f);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.5f);
         this.createInventory();
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.SWIM_COST = 0.1f;
         this.SPRINT_COST = 0.05f;
         this.RECOVER = 0.35f;
@@ -104,7 +125,6 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     }
 
     private final GeneralAnimator<EosuchosaurusAntiquusEntity> animator;
-    private int waterStepBoostTicks;
     private static final EntityDataAccessor<Integer> NEXT_POOP_TIME =
             SynchedEntityData.defineId(EosuchosaurusAntiquusEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Integer> NEXT_CHANGE_TIME =
@@ -119,10 +139,15 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+    }
+
+    @Override
+    public boolean shouldDeflectProjectile(double incomingDamage) {
+        return incomingDamage < 8.0;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -133,7 +158,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
                 .add(Attributes.ATTACK_DAMAGE, 12)
                 .add(Attributes.ARMOR, 8)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.5)
-                .add(ForgeMod.SWIM_SPEED.get(), 4);
+                .add(NeoForgeMod.SWIM_SPEED, 4);
     }
 
     @Override
@@ -145,14 +170,10 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     public void updateMount() {
         this.getEntityData()
                 .set(NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
-        getAnimatableInstanceCache()
-                .getManagerForId(getId())
-                .getAnimationControllers()
-                .get("extra")
-                .stop();
+        stopExtraAnimation();
         if (this.getAttackState().isEmpty()) {
-            stopTriggeredAnimation("attack", "knockdown_left");
-            stopTriggeredAnimation("attack", "knockdown_right");
+            stopTriggeredAnim("attack", "knockdown_left");
+            stopTriggeredAnim("attack", "knockdown_right");
         }
     }
 
@@ -172,11 +193,11 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     }
 
     @Override
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose pPose) {
+    public @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pPose) {
         int age = getAgeInDays();
         float scale;
         if (this.isMature()) {
-            age -= 20;
+            age -= 10;
         }
         scale = ErsUtils.calculateRenderSize(age);
         if (!this.isMature()) {
@@ -197,6 +218,9 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
 
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand pHand) {
+        if (pHand == InteractionHand.MAIN_HAND && tryFeed(player, pHand)) {
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (isTame()
                 && !isVehicle()
                 && this.isOwnedBy(player)
@@ -234,37 +258,38 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
             if (isOrderedToSit()) setTarget(null);
         }
 
-        if (!level().isClientSide && (isFood(player.getMainHandItem()))) {
-            if (!this.isTame() && (this.getHealth() / this.getMaxHealth() < 0.4f || this.getAgeInDays() < 1)) {
-                if (this.random.nextInt(3) == 0 && !ForgeEventFactory.onAnimalTame(this, player)) {
-                    this.tame(player);
-                    this.level().broadcastEntityEvent(this, (byte) 7);
-                } else {
-                    this.level().broadcastEntityEvent(this, (byte) 6);
-                }
-            } else if (this.isTame() && player.getMainHandItem().is(ErsItems.MEAT_FEED.get())) {
-                this.feed(10);
-                this.heal(10);
-                player.getMainHandItem().shrink(1);
-            }
-        }
-
-        if (!level().isClientSide) {
-            FoodProperties foodProperties = player.getMainHandItem().getFoodProperties(this);
-            if (foodProperties != null && foodProperties.isMeat()) {
-                this.feed(3);
-                this.heal(3);
-                player.getMainHandItem().shrink(1);
-            }
-        }
+        if (isFood(player.getItemInHand(pHand))) return InteractionResult.PASS;
         return super.mobInteract(player, pHand);
     }
 
     @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isMeatFood(stack) || stack.is(Items.ROTTEN_FLESH)
+                || (isFood(stack) && (isTame() || getHealth() / getMaxHealth() < 0.4F || getAgeInDays() < 1));
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (!isTame() && isFood(stack) && (getHealth() / getMaxHealth() < 0.4F || getAgeInDays() < 1)) {
+            boolean success = random.nextInt(3) == 0 && !EventHooks.onAnimalTame(this, player);
+            if (success) tame(player);
+            level().broadcastEntityEvent(this, success ? (byte) 7 : (byte) 6);
+        } else if (isTame() && stack.is(ErsItems.MEAT_FEED.get())) {
+            feed(10);
+            heal(10);
+        }
+        if (isMeatFood(stack) || stack.is(Items.ROTTEN_FLESH)) {
+            feed(3);
+            heal(3);
+        }
+    }
+
+    @Override
     protected void registerGoals() {
+        registerHighGroundRetreat();
         goalSelector.addGoal(1, new EosuchosaurusAntiquusAttackGoal(this, 2, false));
-        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.4D, 7.0F, 4.0F, 64F, false));
-        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 1.2) {
+        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.4D, 7.0F, 4.0F, 64F, false, true));
+        goalSelector.addGoal(5, new MobWaterAvoidingRandomStrollGoal(this, 1.2, true) {
             @Override
             public boolean canUse() {
                 if (!((EosuchosaurusAntiquusEntity) this.mob)
@@ -273,7 +298,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
                         .canMove()) {
                     return false;
                 }
-                if (((ErsTamable<?>) this.mob).updateSkyBrightness() > 8) return false;
+                if (isRestingForSleep() || updateSkyBrightness() > 8) return false;
                 return super.canUse() && ((EosuchosaurusAntiquusEntity) this.mob).getCommand() != 1;
             }
         });
@@ -284,12 +309,11 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
         targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Animal.class, Boolean.TRUE) {
             @Override
             public boolean canUse() {
-                return super.canUse()
-                        && getHunger() < 70
+                return !isRestingForSleep() && getHunger() < 70
+                        && super.canUse()
                         && !target.isAlliedTo(mob)
                         && !target.isInWater()
                         && (target instanceof TamableAnimal ta && !ta.isTame() || !(target instanceof TamableAnimal))
-                        && !mightBeSleeping()
                         && PREY_TYPES.contains(target.getClass());
             }
         });
@@ -299,7 +323,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     public void registerControllers(AnimatableManager.ControllerRegistrar controllerRegistrar) {
         AnimationController<EosuchosaurusAntiquusEntity> main = new AnimationController<>(this, "main", 2, state -> {
                     RawAnimation builder = RawAnimation.begin();
-                    if (isInWater() && !onGround()) {
+                    if (shouldPlaySwimAnimation()) {
                         if (isMoving() && isSprinting()) {
                             builder.thenLoop("animation.quickly_swim");
                         } else if (isMoving() && !isSprinting()) {
@@ -308,7 +332,9 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
                             builder.thenLoop("animation.swim_idle");
                         }
                     } else {
-                        if (isMoving() && isSprinting()) {
+                        if (getCommand() == 1) {
+                            builder.thenLoop("animation.idle_sit");
+                        } else if (isMoving() && isSprinting()) {
                             builder.thenLoop("animation.run");
                         } else if (isMoving()) {
                             builder.thenLoop("animation.walk");
@@ -319,9 +345,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
                                 builder.thenLoop("animation.+right");
                             }
                         } else {
-                            if (getCommand() == 1) {
-                                builder.thenLoop("animation.idle_sit");
-                            } else if (mightBeSleeping()) {
+                            if (mightBeSleeping()) {
                                 builder.thenLoop("animation.sleep");
                             } else {
                                 builder.thenLoop("animation.idle");
@@ -331,7 +355,8 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
 
                     return state.setAndContinue(builder);
                 })
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>())
+                .setAnimationSpeedHandler(SimpleAnimationSpeedHandler::getMovementSlowdownSpeed);
 
         AnimationController<EosuchosaurusAntiquusEntity> extra = new AnimationController<>(
                         this, "extra", 10, state -> PlayState.STOP)
@@ -358,35 +383,22 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     }
 
     @Override
-    public boolean mightBeSleeping() {
-        return updateSkyBrightness() > 8
-                && this.getControllingPassenger() == null
-                && getCommand() == 0
-                && this.getAttackState().getType() == AttackType.EMPTY
-                && this.getTarget() == null
-                && !this.isInWater()
-                && !isBloody();
+    protected Schedule sleepSchedule() {
+        return Schedule.NIGHT;
     }
 
     @Override
     protected @NotNull Vec3 getRiddenInput(@NotNull Player pPlayer, @NotNull Vec3 pTravelVector) {
-        if (this.rideSpeed != 0 || pPlayer.jumping) {
+        if (this.rideSpeed != 0 || cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(pPlayer)) {
             updateMount();
             if (getCommand() == 1) this.setCommand(0);
         }
         if (this.isInFluidType()) {
             float y = 0;
 
-            if (pPlayer.jumping && (getSwimState() != 1 || wasEyeInWater)) {
+            if (cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(pPlayer) && (getSwimState() != 1 || wasEyeInWater)) {
                 y = 0.4f;
                 if (!wasEyeInWater) setSwimState(1);
-            }
-
-            if (rideSpeed > 0.05F) {
-                if (this.horizontalCollision) {
-                    y = 0.6f;
-                    setSwimState(1);
-                }
             }
 
             return new Vec3(0, y, this.rideSpeed);
@@ -404,7 +416,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
                     || this.isSprinting()) {
                 float baseSpeed =
                         (float) this.getAttribute(Attributes.MOVEMENT_SPEED).getValue();
-                this.rideSpeed = Mth.approach(this.rideSpeed, isSprinting() ? baseSpeed * 2.4f : baseSpeed, 0.08f);
+                this.rideSpeed = Mth.approach(this.rideSpeed, isSprinting() ? baseSpeed * 2.2f : baseSpeed, 0.08f);
             } else {
                 this.rideSpeed = Mth.approach(this.rideSpeed, 0, 0.16f);
             }
@@ -449,9 +461,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     @Override
     public void openCustomInventoryScreen(@NotNull Player player) {
         if (!level().isClientSide() && !isSoul()) {
-            NetworkHooks.openScreen(
-                    (ServerPlayer) player,
-                    new EosuchosaurusAntiquusMenuProvider(this),
+            ((ServerPlayer) player).openMenu(new EosuchosaurusAntiquusMenuProvider(this),
                     buf -> buf.writeInt(this.getId()));
         }
     }
@@ -484,28 +494,25 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
                     setNextPoopTime(10000 + RandomSource.create().nextInt(14000));
                 }
             }
-        } else {
-            boolean flag2 = onGround() && !isMoving() && this.getAttackState().getType() == AttackType.EMPTY;
+        }
+        // Adults select their idle animations on the server so the hitboxes can follow.
+        if (level().isClientSide()) {
+            if (!isMature()) tickIdleAnimation();
+            if (isMoving()) updateMount();
+        } else if (isMature()) {
+            if (isMoving()) stopExtraAnimation();
+            else tickIdleAnimation();
+        }
+    }
 
-            if (this.tickCount > this.entityData.get(NEXT_CHANGE_TIME)) {
-                this.entityData.set(
-                        NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
-                int newState = RandomSource.create().nextInt(2);
-                if (newState != 0 && flag2) {
-                    if (getCommand() == 1) {
-                        if (newState == 1) {
-                            triggerAnim("extra", "idle_sit2");
-                        } else if (newState == 2) {
-                            triggerAnim("extra", "idle_sit3");
-                        }
-                    } else if (updateSkyBrightness() < 8) {
-                        triggerAnim("extra", "idle2");
-                    }
-                }
-            }
-            if (this.isMoving()) {
-                updateMount();
-            }
+    private void tickIdleAnimation() {
+        if (isRestingForSleep() || isMoving() || tickCount <= entityData.get(NEXT_CHANGE_TIME)) return;
+        entityData.set(NEXT_CHANGE_TIME, tickCount + random.nextIntBetweenInclusive(200, 400));
+        if (!onGround() || !getAttackState().isEmpty() || !random.nextBoolean()) return;
+        if (getCommand() == 1) {
+            triggerAnim("extra", "idle_sit2");
+        } else if (updateSkyBrightness() < 8) {
+            triggerAnim("extra", "idle2");
         }
     }
 
@@ -524,49 +531,17 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     public void aiStep() {
         super.aiStep();
 
-        float height = isMature() ? 1.7f : 0.9f;
-        waterAiStep(height * getRenderSize());
+        waterAiStep(getBbHeight() * 0.28F);
 
         if (isInWater()) {
             if (onGround()) {
-                this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(8f);
-            } else this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(4f);
-        }
-        tickWaterStepBoost();
-        boostOverWaterStep();
-    }
-
-    private void tickWaterStepBoost() {
-        if (waterStepBoostTicks <= 0) {
-            return;
-        }
-
-        waterStepBoostTicks--;
-        if (waterStepBoostTicks == 0 && getSwimState() == 3) {
-            setSwimState(wasEyeInWater ? 2 : 1);
-        }
-    }
-
-    private void boostOverWaterStep() {
-        if (getControllingPassenger() == null
-                || !isInFluidType()
-                || !horizontalCollision
-                || rideSpeed <= 0.05F
-                || isDiving()) {
-            return;
-        }
-
-        Vec3 delta = getDeltaMovement();
-        if (delta.y < 0.36D) {
-            setDeltaMovement(delta.x, 0.36D, delta.z);
-            setSwimState(3);
-            waterStepBoostTicks = 8;
-            hasImpulse = true;
+                this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(8f);
+            } else this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(4f);
         }
     }
 
     public void updateAgeFromServer() {
-        if (getAgeInDays() >= 20 && !this.isMature()) {
+        if (getAgeInDays() >= 10 && !this.isMature()) {
             this.setMature(true);
             getAnimatableInstanceCache()
                     .getManagerForId(getId())
@@ -591,6 +566,17 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
         containerChanged(this.getInventory());
     }
 
+    @Override
+    protected float calculateScale() {
+        int age = getAgeInDays();
+        if (!this.isMature()) {
+            age *= 2;
+        } else {
+            age -= 10;
+        }
+        return ErsUtils.calculateRenderSize(age);
+    }
+
     protected void setBaseHealth(float baseHealth) {
         this.baseHealth = baseHealth;
     }
@@ -602,34 +588,13 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
         return baseHealth;
     }
 
-    private void placeNest() {
-        if (this.level().isClientSide) return;
-        BlockState state = ErsBlocks.ANTIQUUS_NEST.get().defaultBlockState();
-        BlockPos pos = this.blockPosition();
-        Level level = this.level();
-
-        double yRot = Math.toRadians(this.getYRot());
-        int offsetX = (int) (-Math.sin(yRot) * 1.3);
-        int offsetZ = (int) (Math.cos(yRot) * 1.3);
-
-        BlockPos targetPos = pos.offset(offsetX, 0, offsetZ);
-        if (level.getBlockState(targetPos).isAir()
-                && level.getBlockState(targetPos.below()).isSolidRender(level, targetPos.below())) {
-            level.setBlock(targetPos, state, 3);
-        }
-    }
-
     @Override
     public @NotNull SpawnGroupData finalizeSpawn(
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
             return pSpawnData;
         } else {
             RandomSource random = pLevel.getRandom();
@@ -648,11 +613,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
 
             updateAgeFromServer();
             this.setHealth(this.getMaxHealth());
-            if (isMature()) {
-                if (this.random.nextFloat() < 0.15f) {
-                    TickHelper.tickLater(level(), 20, this::placeNest);
-                }
-            }
+            NestBlock.tryScheduleNest(this, pReason, ErsBlocks.ANTIQUUS_NEST.get(), 1.3);
             //            if (this.random.nextFloat() < 0.005f) {
             //                var customNameList =
             //                        new String[] {};
@@ -660,7 +621,7 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
             // this.setCustomName(Component.literal(customNameList[this.random.nextInt(customNameList.length)]));
             //            }
 
-            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         }
     }
 
@@ -673,10 +634,10 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     }
 
     @Override
-    protected void dropCustomDeathLoot(@NotNull DamageSource pSource, int pLooting, boolean pRecentlyHit) {
+    protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel level, @NotNull DamageSource pSource, boolean pRecentlyHit) {
         if (isSoul()) return;
 
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
+        super.dropCustomDeathLoot(level, pSource, pRecentlyHit);
         if (isMature() && random.nextFloat() < 0.3f) {
             ItemStack stack = new ItemStack(ErsItems.ANTIQUUS_EGG.get());
             this.spawnAtLocation(stack);
@@ -692,8 +653,16 @@ public class EosuchosaurusAntiquusEntity extends ErsTamableVehicle<Eosuchosaurus
     }
 
     @Override
+    public boolean isPushable() {
+        return !mightBeSleeping();
+    }
+
+    @Override
     public boolean causeFallDamage(float pFallDistance, float pMultiplier, @NotNull DamageSource pSource) {
-        return false;
+        if (pFallDistance < 7) {
+            return false;
+        }
+        return super.causeFallDamage(pFallDistance, pMultiplier, pSource);
     }
 
     @Override

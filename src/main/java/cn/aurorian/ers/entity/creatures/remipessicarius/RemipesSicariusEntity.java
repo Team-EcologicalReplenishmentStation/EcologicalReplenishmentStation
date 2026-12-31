@@ -1,10 +1,12 @@
 package cn.aurorian.ers.entity.creatures.remipessicarius;
 
+import cn.aurorian.ers.entity.Feedable;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
 import cn.aurorian.ers.entity.ErsTamable;
 import cn.aurorian.ers.entity.ErsTamableVehicle;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.ai.ConstantSwimGoal;
+import cn.aurorian.ers.entity.ai.goal.ErsHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.MobFollowOwnerGoal;
@@ -24,7 +26,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -33,7 +34,6 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingLookControl;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
 import net.minecraft.world.entity.ai.goal.TryFindWaterGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -45,20 +45,20 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
-public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> implements GeoEntity, Bucketable {
+public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> implements GeoEntity, Bucketable, Feedable {
     private final RemipesSicariusAnimator animator;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -67,22 +67,17 @@ public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> imp
 
     public RemipesSicariusEntity(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.moveControl = new SmoothSwimmingMoveControl(this, 85, 10, 0.02F, 0.1F, true);
         this.lookControl = new SmoothSwimmingLookControl(this, 10);
-        this.setMaxUpStep(1.0F);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.0F);
         this.animator = new RemipesSicariusAnimator(this);
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(FROM_BUCKET, false);
-    }
-
-    @Override
-    public boolean canBreatheUnderwater() {
-        return true;
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FROM_BUCKET, false);
     }
 
     @Override
@@ -91,12 +86,7 @@ public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> imp
     }
 
     @Override
-    public @NotNull MobType getMobType() {
-        return MobType.ARTHROPOD;
-    }
-
-    @Override
-    public boolean canBeLeashed(@NotNull Player pPlayer) {
+    public boolean canBeLeashed() {
         return false;
     }
 
@@ -148,7 +138,7 @@ public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> imp
                 .add(Attributes.MOVEMENT_SPEED, 0.156)
                 .add(Attributes.FOLLOW_RANGE, 16)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0)
-                .add(ForgeMod.SWIM_SPEED.get(), 2.6);
+                .add(NeoForgeMod.SWIM_SPEED, 2.6);
     }
 
     @Override
@@ -160,7 +150,7 @@ public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> imp
 
         this.targetSelector.addGoal(1, new ErsTamableOwnerHurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new ErsTamableOwnerHurtTargetGoal(this));
-        this.targetSelector.addGoal(3, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(3, new ErsHurtByTargetGoal(this));
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Player.class, true) {
             @Override
             public boolean canUse() {
@@ -233,24 +223,26 @@ public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> imp
             return Bucketable.bucketMobPickup(player, hand, this).orElse(super.mobInteract(player, hand));
         }
 
-        if (!this.level().isClientSide() && this.isFood(player.getMainHandItem())) {
-            if (!this.isTame()) {
-                if (this.random.nextInt(3) == 0 && !ForgeEventFactory.onAnimalTame(this, player)) {
-                    this.tame(player);
-                    this.level().broadcastEntityEvent(this, (byte) 7);
-                } else {
-                    this.level().broadcastEntityEvent(this, (byte) 6);
-                }
-                player.getMainHandItem().shrink(1);
-            } else if (this.isOwnedBy(player)) {
-                this.feed(1);
-                this.heal(1);
-                player.getMainHandItem().shrink(1);
-            }
-            return InteractionResult.SUCCESS;
-        }
-
+        if (isFood(player.getItemInHand(hand)) && isTame() && !isOwnedBy(player)) return InteractionResult.PASS;
+        if (tryFeed(player, hand)) return InteractionResult.sidedSuccess(level().isClientSide);
         return super.mobInteract(player, hand);
+    }
+
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isFood(stack) && (!isTame() || isOwnedBy(player));
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (!isTame()) {
+            boolean success = random.nextInt(3) == 0 && !EventHooks.onAnimalTame(this, player);
+            if (success) tame(player);
+            level().broadcastEntityEvent(this, success ? (byte) 7 : (byte) 6);
+        } else {
+            feed(1);
+            heal(1);
+        }
     }
 
     @Override
@@ -273,7 +265,7 @@ public class RemipesSicariusEntity extends ErsTamable<RemipesSicariusEntity> imp
 
     @Override
     public void saveToBucketTag(@NotNull ItemStack pStack) {
-        this.addAdditionalSaveData(pStack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, pStack, this::addAdditionalSaveData);
     }
 
     @Override

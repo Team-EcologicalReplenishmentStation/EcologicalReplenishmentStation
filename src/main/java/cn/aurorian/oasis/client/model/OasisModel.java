@@ -6,7 +6,7 @@ import cn.aurorian.oasis.Oasis;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.animatable.GeoAnimatable;
 
 public class OasisModel<T extends Mob & GeoAnimatable & ErsEntity<T>> extends ErsModel<T> {
     @Override

@@ -48,16 +48,16 @@ public class SuchomimusAttackExecutor {
             attack.judgementTarget.setXRot(90);
             if (attack.judgementTarget.isDeadOrDying()) {
                 attack.animatorTick = 0;
-                entity.stopTriggeredAnimation("attack", "hold");
+                entity.stopTriggeredAnim("attack", "hold");
             }
         } else {
             attack.animatorTick = 0;
-            entity.stopTriggeredAnimation("attack", "hold");
+            entity.stopTriggeredAnim("attack", "hold");
         }
 
         if (attack.animatorTick == 1) {
             attack.judgementTarget.stopRiding();
-            entity.stopTriggeredAnimation("attack", "hold");
+            entity.stopTriggeredAnim("attack", "hold");
         }
     }
 }

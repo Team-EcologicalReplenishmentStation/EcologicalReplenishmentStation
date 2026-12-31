@@ -146,22 +146,22 @@ public class MMGroundPathNavigation extends GroundPathNavigation {
                     while (z != z1) {
                         for (int y = y0; y != y1; y += stepy) {
                             BlockState block = this.level.getBlockState(pos.set(x, y, z));
-                            if (!block.isPathfindable(this.level, pos, PathComputationType.LAND)) {
+                            if (!block.isPathfindable(PathComputationType.LAND)) {
                                 return false;
                             }
                         }
 
-                        BlockPathTypes below = this.nodeEvaluator.getBlockPathType(this.level, x, y0 - 1, z, this.mob);
-                        if (below == BlockPathTypes.OPEN) {
+                        PathType below = this.nodeEvaluator.getPathType(this.mob, new BlockPos(x, y0 - 1, z));
+                        if (below == PathType.OPEN) {
                             return false;
                         }
 
-                        BlockPathTypes in = this.nodeEvaluator.getBlockPathType(this.level, x, y0, z, this.mob);
+                        PathType in = this.nodeEvaluator.getPathType(this.mob, new BlockPos(x, y0, z));
                         float priority = this.mob.getPathfindingMalus(in);
                         if (!(priority < 0.0F) && !(priority >= 8.0F)) {
-                            if (in != BlockPathTypes.DAMAGE_FIRE
-                                    && in != BlockPathTypes.DANGER_FIRE
-                                    && in != BlockPathTypes.DAMAGE_OTHER) {
+                            if (in != PathType.DAMAGE_FIRE
+                                    && in != PathType.DANGER_FIRE
+                                    && in != PathType.DAMAGE_OTHER) {
                                 z += stepz;
                                 continue;
                             }

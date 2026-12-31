@@ -1,5 +1,6 @@
 package cn.aurorian.ers.entity.creatures.dentisauruslongirostris;
 
+import cn.aurorian.ers.api.hitbox.AttackHit;
 import cn.aurorian.ers.effect.ErsBleedingEffect;
 import cn.aurorian.ers.entity.AttackType;
 import cn.aurorian.ers.entity.ErsTamableVehicle;
@@ -12,7 +13,6 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -30,8 +30,6 @@ public class DentisaurusLongirostrisAttackExecutor {
     }
 
     public void executeAttack(MobAttack attack, DentisaurusLongirostrisEntity mount) {
-        if (!mount.isVehicle()) return;
-
         if (attack.animatorTick == AttackType.SWAMP_DRAGON_ATTACK.getAnimationLength() - 9) {
             double range = 2.5 * mount.getRenderSize();
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE);
@@ -41,25 +39,20 @@ public class DentisaurusLongirostrisAttackExecutor {
             double y = mount.getY() + foodPos.y;
             double z = mount.getZ() + foodPos.z;
 
-            List<Entity> entities = mount.level()
-                    .getEntities(
-                            mount,
+            List<AttackHit> entities = AttackHit.find(mount,
                             new AABB(x - range, y - range, z - range, x + range * 0.7, y + range, z + range * 0.7),
-                            entity -> entity instanceof LivingEntity
-                                    && entity != mount
-                                    && entity != mount.getControllingPassenger()
+                            entity -> entity != mount.getControllingPassenger()
                                     && entity != mount.getOwner());
 
-            for (Entity entity : entities) {
-                if (entity instanceof LivingEntity living) {
-                    living.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                    ErsBleedingEffect.giveBleedingEffect(living, 4);
-                    mount.setBloody(true);
-                }
+            for (AttackHit hit : entities) {
+                LivingEntity living = hit.target();
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
+                ErsBleedingEffect.giveBleedingEffect(living, 4);
+                mount.setBloody(true);
+            }
 
-                if (mount.level() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(ErsParticleType.BLOOD.get(), x, y, z, 20, 0.3, 0.3, 0.3, 0.5);
-                }
+            if (mount.level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ErsParticleType.BLOOD.get(), x, y, z, 20, 0.3, 0.3, 0.3, 0.5);
             }
         }
     }
@@ -74,52 +67,39 @@ public class DentisaurusLongirostrisAttackExecutor {
             double y = mount.getY() + foodPos.y;
             double z = mount.getZ() + foodPos.z;
 
-            List<Entity> entities = mount.level()
-                    .getEntities(
-                            mount,
+            List<AttackHit> entities = AttackHit.find(mount,
                             new AABB(x - range, y - range, z - range, x + range, y + range, z + range),
-                            entity -> entity instanceof LivingEntity
-                                    && entity != mount
-                                    && entity != mount.getControllingPassenger()
+                            entity -> entity != mount.getControllingPassenger()
                                     && entity != mount.getOwner());
 
-            entities.removeIf(entity1 -> entity1.getDimensions(Pose.STANDING).width >= 2
-                    || entity1.getDimensions(Pose.STANDING).height >= 3);
+            entities.removeIf(entity1 -> entity1.target().getDimensions(Pose.STANDING).width() >= 2
+                    || entity1.target().getDimensions(Pose.STANDING).height() >= 3);
 
             if (!mount.isElite()) {
-                entities.removeIf(entity1 -> entity1.getDimensions(Pose.STANDING).width >= 1);
+                entities.removeIf(entity1 -> entity1.target().getDimensions(Pose.STANDING).width() >= 1);
             }
 
             boolean swim = mount.isInWater() && !mount.onGround();
 
             if (!entities.isEmpty()) {
 
-                LivingEntity closestEntity = null;
+                AttackHit closestHit = entities.getFirst();
                 double closestDistance = Double.MAX_VALUE;
-
-                for (Entity entity : entities) {
-                    if (entity instanceof LivingEntity) {
-                        double distance = mount.distanceToSqr(entity);
-                        if (distance < closestDistance) {
-                            closestDistance = distance;
-                            closestEntity = (LivingEntity) entity;
-                        }
+                for (AttackHit hit : entities) {
+                    double distance = mount.distanceToSqr(hit.target());
+                    if (distance < closestDistance) {
+                        closestDistance = distance;
+                        closestHit = hit;
                     }
                 }
-
-                if (closestEntity != null) {
-                    attack.judgementTarget = closestEntity;
-                } else {
-                    attack.judgementTarget =
-                            (LivingEntity) entities.get(mount.level().random.nextInt(entities.size()));
-                }
+                attack.setJudgementHit(closestHit);
 
                 if (swim) {
                     mount.triggerAnim("attack", "swim_attack");
                     attack.triggerTime = 40;
-                } else if (attack.judgementTarget.getDimensions(Pose.STANDING).height
-                                * attack.judgementTarget.getDimensions(Pose.STANDING).width
-                                * attack.judgementTarget.getDimensions(Pose.STANDING).width
+                } else if (attack.judgementTarget.getDimensions(Pose.STANDING).height()
+                                * attack.judgementTarget.getDimensions(Pose.STANDING).width()
+                                * attack.judgementTarget.getDimensions(Pose.STANDING).width()
                         <= 0.648) {
                     mount.triggerAnim("attack", "attack2-small");
                     attack.triggerTime = 56;
@@ -159,7 +139,7 @@ public class DentisaurusLongirostrisAttackExecutor {
                     player.setAbsorptionAmount(0f);
                     player.hurt(mount.level().damageSources().mobAttack(mount), player.getMaxHealth());
                 }
-                attack.judgementTarget.hurt(mount.level().damageSources().mobAttack(mount), Float.MAX_VALUE);
+                attack.hurtJudgementTarget(mount.level().damageSources().mobAttack(mount), 500);
                 mount.setBloody(true);
                 if (mount.level() instanceof ServerLevel serverLevel) {
                     mount.heal(10);
@@ -186,17 +166,15 @@ public class DentisaurusLongirostrisAttackExecutor {
             AABB attackBox =
                     new AABB(startX - range, startY, startZ - range, startX + range, startY + range, startZ + range);
 
-            List<Entity> entities =
-                    mount.level().getEntities(mount, attackBox, entity -> entity instanceof LivingEntity);
+            List<AttackHit> entities = AttackHit.find(mount, attackBox);
 
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE);
             damage = mount.checkEquipment(ErsItems.SCRATCHING_BOARD.get()) ? damage * 1.4 : damage;
-            for (Entity target : entities) {
-                if (target.equals(mount.getControllingPassenger()) || mount.isAlliedTo(target)) continue;
-                if (target instanceof LivingEntity livingEntity) {
-                    livingEntity.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                    ErsBleedingEffect.giveBleedingEffect(livingEntity, 4);
-                }
+            for (AttackHit hit : entities) {
+                LivingEntity livingEntity = hit.target();
+                if (livingEntity.equals(mount.getControllingPassenger()) || mount.isAlliedTo(livingEntity)) continue;
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
+                ErsBleedingEffect.giveBleedingEffect(livingEntity, 4);
             }
 
             mount.breakWood();
@@ -225,8 +203,9 @@ public class DentisaurusLongirostrisAttackExecutor {
         if (attack.animatorTick == AttackType.SWAMP_DRAGON_ATTACK_TURN.getAnimationLength() - 20
                 || attack.animatorTick == AttackType.SWAMP_DRAGON_ATTACK_TURN.getAnimationLength() - 10) {
             Player player = (Player) mount.getControllingPassenger();
-            if (player == null) return;
-            Vec3 lookVec = player.getLookAngle();
+            Vec3 lookVec;
+            lookVec = Objects.requireNonNullElse(player, mount).getLookAngle();
+
             Vec3 pos = mount.position();
             double range = 3.2;
             double startX = pos.x + lookVec.x * range;
@@ -236,23 +215,22 @@ public class DentisaurusLongirostrisAttackExecutor {
             AABB attackBox =
                     new AABB(startX - range, startY, startZ - range, startX + range, startY + range, startZ + range);
 
-            List<Entity> entities =
-                    mount.level().getEntities(mount, attackBox, entity -> entity instanceof LivingEntity);
+            List<AttackHit> entities = AttackHit.find(mount, attackBox);
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.25;
             damage = mount.checkEquipment(ErsItems.BULLY_STICK.get()) ? damage * 1.4 : damage;
-            for (Entity target : entities) {
-                if (target.equals(mount.getControllingPassenger())) continue;
-                if (target instanceof LivingEntity livingEntity) {
-                    livingEntity.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                    ErsBleedingEffect.giveBleedingEffect(livingEntity, 4);
-                    mount.setBloody(true);
-                }
+            for (AttackHit hit : entities) {
+                LivingEntity livingEntity = hit.target();
+                if (livingEntity.equals(mount.getControllingPassenger())) continue;
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
+                ErsBleedingEffect.giveBleedingEffect(livingEntity, 4);
+                mount.setBloody(true);
             }
         }
 
         if (attack.animatorTick == AttackType.SWAMP_DRAGON_ATTACK_TURN.getAnimationLength() - 1) {
             Player player = (Player) mount.getControllingPassenger();
-            attack.turningAttackDirection = player.getLookAngle().normalize();
+            attack.turningAttackDirection =
+                    Objects.requireNonNullElse(player, mount).getLookAngle().normalize();
         }
 
         if (attack.animatorTick == AttackType.SWAMP_DRAGON_ATTACK_TURN.getAnimationLength() - 16
@@ -301,9 +279,7 @@ public class DentisaurusLongirostrisAttackExecutor {
         }
 
         if (attack.animatorTick == 0) {
-            mount.getAnimatableInstanceCache()
-                    .getManagerForId(mount.getId())
-                    .stopTriggeredAnimation("catch_fish-small");
+            mount.stopTriggeredAnim("attack", "catch_fish-small");
         }
     }
 
@@ -345,9 +321,7 @@ public class DentisaurusLongirostrisAttackExecutor {
         }
 
         if (attack.animatorTick == 0) {
-            mount.getAnimatableInstanceCache()
-                    .getManagerForId(mount.getId())
-                    .stopTriggeredAnimation("catch_fish-middle");
+            mount.stopTriggeredAnim("attack", "catch_fish-middle");
         }
     }
 
@@ -368,37 +342,35 @@ public class DentisaurusLongirostrisAttackExecutor {
             AABB attackBox =
                     new AABB(startX - range, startY, startZ - range, startX + range, startY + range, startZ + range);
 
-            List<Entity> entities =
-                    mount.level().getEntities(mount, attackBox, entity -> entity instanceof LivingEntity);
+            List<AttackHit> entities = AttackHit.find(mount, attackBox);
 
             double damage = mount.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.3f;
-            for (Entity target : entities) {
-                if (target.equals(mount.getControllingPassenger()) || mount.isAlliedTo(target)) continue;
-                if (target instanceof LivingEntity livingEntity) {
-                    livingEntity.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
-                    livingEntity.addDeltaMovement(
-                            livingEntity.getDeltaMovement().add(lookVec.x * 1.5, 0.5, lookVec.z * 1.5));
+            for (AttackHit hit : entities) {
+                LivingEntity livingEntity = hit.target();
+                if (livingEntity.equals(mount.getControllingPassenger()) || mount.isAlliedTo(livingEntity)) continue;
+                hit.hurt(mount.level().damageSources().mobAttack(mount), (float) damage);
+                livingEntity.addDeltaMovement(
+                        livingEntity.getDeltaMovement().add(lookVec.x * 1.5, 0.5, lookVec.z * 1.5));
 
-                    if (livingEntity instanceof ErsTamableVehicle<?> tamable) {
-                        if (!tamable.isAlive()) return;
-                        if (tamable.isBaby() || (tamable.doAgeTick() && tamable.getAgeInDays() < 20)) {
-                            livingEntity.addDeltaMovement(
-                                    livingEntity.getDeltaMovement().add(lookVec.x * 1.5, 1, lookVec.z * 1.5));
-                            return;
-                        }
+                if (livingEntity instanceof ErsTamableVehicle<?> tamable) {
+                    if (!tamable.isAlive()) return;
+                    if (tamable.isBaby() || (tamable.doAgeTick() && tamable.getAgeInDays() < 20)) {
+                        livingEntity.addDeltaMovement(
+                                livingEntity.getDeltaMovement().add(lookVec.x * 1.5, 1, lookVec.z * 1.5));
+                        return;
+                    }
 
-                        double volume = mount.getBoundingBox().getXsize()
-                                * mount.getBoundingBox().getYsize()
-                                * mount.getBoundingBox().getZsize();
-                        double targetVolume = tamable.getBoundingBox().getXsize()
-                                * tamable.getBoundingBox().getYsize()
-                                * tamable.getBoundingBox().getZsize();
-                        tamable.stopRiding();
-                        if (targetVolume < volume) {
-                            if (ErsUtils.calculateFallDirection(mount, tamable))
-                                tamable.startAttack(AttackType.KNOCK_DOWN_RIGHT);
-                            else tamable.startAttack(AttackType.KNOCK_DOWN_LEFT);
-                        }
+                    double volume = mount.getBoundingBox().getXsize()
+                            * mount.getBoundingBox().getYsize()
+                            * mount.getBoundingBox().getZsize();
+                    double targetVolume = tamable.getBoundingBox().getXsize()
+                            * tamable.getBoundingBox().getYsize()
+                            * tamable.getBoundingBox().getZsize();
+                    tamable.stopRiding();
+                    if (targetVolume < volume) {
+                        if (ErsUtils.calculateFallDirection(mount, tamable))
+                            tamable.startAttack(AttackType.KNOCK_DOWN_RIGHT);
+                        else tamable.startAttack(AttackType.KNOCK_DOWN_LEFT);
                     }
                 }
             }
@@ -412,12 +384,7 @@ public class DentisaurusLongirostrisAttackExecutor {
     public void executeAfterJumpLand(MobAttack attack, DentisaurusLongirostrisEntity mount) {
         if (attack.animatorTick < AttackType.SWAMP_DRAGON_AFTER_JUMP_LAND.getAnimationLength() - 22
                 && mount.isInWater()) {
-            mount.stopTriggeredAnimation("attack", "jump_attack");
-            mount.getAnimatableInstanceCache()
-                    .getManagerForId(mount.getId())
-                    .getAnimationControllers()
-                    .get("attack")
-                    .stop();
+            mount.stopTriggeredAnim("attack", null);
             attack.animatorTick = 1;
         }
     }

@@ -1,7 +1,6 @@
 package cn.aurorian.ers.item;
 
 import cn.aurorian.ers.init.ErsItems;
-import java.util.function.Supplier;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,8 +24,8 @@ import org.jetbrains.annotations.NotNull;
 
 public class LargeBucket extends BucketItem {
 
-    public LargeBucket(Supplier<? extends Fluid> supplier, Properties builder) {
-        super(supplier, builder);
+    public LargeBucket(Fluid fluid, Properties builder) {
+        super(fluid, builder);
     }
 
     @Override
@@ -34,10 +33,6 @@ public class LargeBucket extends BucketItem {
             @NotNull Level pLevel, Player pPlayer, @NotNull InteractionHand pHand) {
         ItemStack itemstack = pPlayer.getItemInHand(pHand);
         BlockHitResult blockhitresult = getPlayerPOVHitResult(pLevel, pPlayer, ClipContext.Fluid.SOURCE_ONLY);
-        InteractionResultHolder<ItemStack> ret =
-                net.minecraftforge.event.ForgeEventFactory.onBucketUse(pPlayer, pLevel, itemstack, blockhitresult);
-        if (ret != null) return ret;
-
         if (blockhitresult.getType() == HitResult.Type.MISS) {
             return InteractionResultHolder.pass(itemstack);
         } else if (blockhitresult.getType() != HitResult.Type.BLOCK) {
@@ -54,13 +49,13 @@ public class LargeBucket extends BucketItem {
                 if (blockstate.getBlock() instanceof BucketPickup bucketpickup
                         && blockstate.getFluidState().is(Fluids.WATER)) {
                     // 尝试捡起方块
-                    ItemStack pickedUpFluid = bucketpickup.pickupBlock(pLevel, blockpos, blockstate);
+                    ItemStack pickedUpFluid = bucketpickup.pickupBlock(pPlayer, pLevel, blockpos, blockstate);
 
                     if (!pickedUpFluid.isEmpty()) {
                         // 播放音效和增加统计数据
                         pPlayer.awardStat(Stats.ITEM_USED.get(this));
                         bucketpickup
-                                .getPickupSound(blockstate)
+                                .getPickupSound()
                                 .ifPresent((sound) -> pPlayer.playSound(sound, 1.0F, 1.0F));
 
                         // 触发游戏事件

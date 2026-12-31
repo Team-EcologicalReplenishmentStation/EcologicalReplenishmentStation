@@ -5,6 +5,7 @@ import cn.aurorian.ers.entity.MobRotDirection;
 import cn.aurorian.ers.entity.creatures.terridensaurussaevus.TerridensaurusSaevusEntity;
 import cn.aurorian.ers.util.TickHelper;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import org.jetbrains.annotations.NotNull;
@@ -42,8 +43,18 @@ public class TerridensaurusSaevusAttackGoal extends MeleeAttackGoal {
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy, double pDistToEnemySqr) {
-        double d0 = this.getAttackReachSqr(pEnemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy) {
+        double pDistToEnemySqr = this.mob.distanceToSqr(pEnemy);
+        double d0 = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + pEnemy.getBbWidth();
+
+        if (pDistToEnemySqr > d0
+                && entity.isMature()
+                && isTimeToAttack()
+                && entity.getAttackState().isEmpty()
+                && !entity.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
+            this.resetAttackCooldown();
+            entity.startAttack(AttackType.SAEVUS_ROAR);
+        }
 
         if (pDistToEnemySqr <= d0 && isTimeToAttack() && entity.getAttackState().isEmpty()) {
             entity.setSprinting(false);
@@ -56,20 +67,20 @@ public class TerridensaurusSaevusAttackGoal extends MeleeAttackGoal {
             float random = entity.getRandom().nextFloat();
             boolean enemyIsRiding = pEnemy.getVehicle() == entity;
 
-            if (enemyIsRiding && !entity.isInWater()) {
-                entity.startAttack(AttackType.SAEVUS_ATTACK_TURN);
-            } else if (!entity.isMature() || random < 0.9F) {
+            if (!entity.isMature()) {
                 entity.startAttack(AttackType.SAEVUS_ATTACK);
-            } else if (entity.onGround() && random < 0.95F) {
-                entity.startAttack(AttackType.SAEVUS_ATTACK_TURN);
             } else {
-                entity.startAttack(AttackType.SAEVUS_ROAR);
+                if (enemyIsRiding && !entity.isInWater()) {
+                    entity.startAttack(AttackType.SAEVUS_ATTACK_TURN);
+                } else if (entity.onGround() && random > 0.85F) {
+                    entity.startAttack(AttackType.SAEVUS_ATTACK_TURN);
+                } else {
+                    entity.startAttack(AttackType.SAEVUS_ATTACK);
+                }
             }
 
             TickHelper.tickLater(this.mob.level(), 30, () -> {
                 this.mob.swing(InteractionHand.MAIN_HAND);
-                this.mob.doHurtTarget(pEnemy);
-                this.entity.setBloody(true);
             });
         }
 

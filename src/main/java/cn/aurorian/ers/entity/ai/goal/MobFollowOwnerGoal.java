@@ -8,7 +8,7 @@ import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;
 
 /**
@@ -24,6 +24,7 @@ public class MobFollowOwnerGoal extends Goal {
     private final float stopDistanceSqr;
     private final float teleportDistanceSqr;
     private final boolean canFly;
+    private final boolean ignoreOwnerYInWater;
     private boolean shouldSprint;
     private LivingEntity owner;
     private int timeToRecalcPath;
@@ -40,6 +41,17 @@ public class MobFollowOwnerGoal extends Goal {
             float stopDistance,
             float teleportDistance,
             boolean canFly) {
+        this(mob, sprintModifier, startDistance, stopDistance, teleportDistance, canFly, false);
+    }
+
+    public MobFollowOwnerGoal(
+            ErsTamable<?> mob,
+            double sprintModifier,
+            float startDistance,
+            float stopDistance,
+            float teleportDistance,
+            boolean canFly,
+            boolean ignoreOwnerYInWater) {
         this.mob = mob;
         this.speedModifier = 1.2;
         this.sprintModifier = sprintModifier;
@@ -48,6 +60,7 @@ public class MobFollowOwnerGoal extends Goal {
         this.stopDistanceSqr = stopDistance * stopDistance;
         this.teleportDistanceSqr = teleportDistance * teleportDistance;
         this.canFly = canFly;
+        this.ignoreOwnerYInWater = ignoreOwnerYInWater;
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -58,7 +71,7 @@ public class MobFollowOwnerGoal extends Goal {
             return false;
         } else if (mob.getCommand() != 2) {
             return false;
-        } else if (mob.distanceToSqr(currentOwner) < startDistanceSqr) {
+        } else if (distanceToOwnerSqr(currentOwner) < startDistanceSqr) {
             return false;
         } else this.owner = currentOwner;
         return true;
@@ -69,17 +82,20 @@ public class MobFollowOwnerGoal extends Goal {
         if (mob.getNavigation().isDone()) {
             return false;
         }
-        double yDistanceSqr = Math.abs(mob.getY() - owner.getY());
-        if (yDistanceSqr > stopDistanceSqr && mob.distanceToSqr(owner) - yDistanceSqr < stopDistanceSqr) {
+        double yDistance = Math.abs(mob.getY() - owner.getY());
+        double distanceToOwnerSqr = distanceToOwnerSqr(owner);
+        if (!shouldIgnoreOwnerY(owner)
+                && yDistance > Math.sqrt(stopDistanceSqr)
+                && mob.distanceToSqr(owner) - yDistance * yDistance < stopDistanceSqr) {
             return false;
         }
-        return mob.distanceToSqr(owner) > stopDistanceSqr;
+        return distanceToOwnerSqr > stopDistanceSqr;
     }
 
     @Override
     public void start() {
         timeToRecalcPath = 0;
-        shouldSprint = mob.distanceToSqr(owner) >= sprintDistanceSqr;
+        shouldSprint = distanceToOwnerSqr(owner) >= sprintDistanceSqr;
         mob.setSprinting(shouldSprint);
     }
 
@@ -94,21 +110,42 @@ public class MobFollowOwnerGoal extends Goal {
     public void tick() {
         mob.getLookControl().setLookAt(owner, 10, mob.getMaxHeadXRot());
         --timeToRecalcPath;
-        if (mob.distanceToSqr(owner) >= sprintDistanceSqr) {
+        double distanceToOwnerSqr = distanceToOwnerSqr(owner);
+        if (distanceToOwnerSqr >= sprintDistanceSqr) {
             shouldSprint = true;
             mob.setSprinting(true);
         } else {
             mob.setSprinting(false);
         }
-        if (!mob.isLeashed() && mob.distanceToSqr(owner) >= teleportDistanceSqr) {
+        if (!mob.isLeashed() && distanceToOwnerSqr >= teleportDistanceSqr) {
             teleportToOwner();
             return;
         }
 
         if (timeToRecalcPath <= 0) {
             timeToRecalcPath = 10;
-            mob.getNavigation().moveTo(owner, mob.isSprinting() ? sprintModifier : speedModifier);
+            double speed = mob.isSprinting() ? sprintModifier : speedModifier;
+            if (shouldIgnoreOwnerY(owner)) {
+                mob.getNavigation().moveTo(owner.getX(), mob.getY(), owner.getZ(), speed);
+            } else {
+                mob.getNavigation().moveTo(owner, speed);
+            }
         }
+    }
+
+    private boolean shouldIgnoreOwnerY(LivingEntity targetOwner) {
+        return ignoreOwnerYInWater && mob.isInWater() && targetOwner.isInWater();
+    }
+
+    private double distanceToOwnerSqr(LivingEntity targetOwner) {
+        return distanceToOwnerSqr(mob, targetOwner, ignoreOwnerYInWater);
+    }
+
+    public static double distanceToOwnerSqr(ErsTamable<?> mob, LivingEntity owner, boolean ignoreOwnerYInWater) {
+        if (!ignoreOwnerYInWater || !mob.isInWater() || !owner.isInWater()) return mob.distanceToSqr(owner);
+        double dx = mob.getX() - owner.getX();
+        double dz = mob.getZ() - owner.getZ();
+        return dx * dx + dz * dz;
     }
 
     private void teleportToOwner() {
@@ -137,13 +174,12 @@ public class MobFollowOwnerGoal extends Goal {
     private boolean canTeleportTo(BlockPos teleportPos) {
         Level level = mob.level();
         NodeEvaluator nodeEvaluator = mob.getNavigation().getNodeEvaluator();
-        BlockPathTypes type =
-                nodeEvaluator.getBlockPathType(level, teleportPos.getX(), teleportPos.getY(), teleportPos.getZ());
-        //        if (type == BlockPathTypes.WATER && dino.getPathfindingMalus(type) == 0) {
+        PathType type = nodeEvaluator.getPathType(mob, teleportPos);
+        //        if (type == PathType.WATER && dino.getPathfindingMalus(type) == 0) {
         //            return level.noCollision(dino,
         // dino.getBoundingBox().move(teleportPos.subtract(dino.blockPosition())));
         //        }
-        if (type != BlockPathTypes.WALKABLE) {
+        if (type != PathType.WALKABLE) {
             return false;
         }
         if (!canFly && level.getBlockState(teleportPos).getBlock() instanceof LeavesBlock) {

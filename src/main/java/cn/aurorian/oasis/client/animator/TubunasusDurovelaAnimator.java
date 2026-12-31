@@ -1,16 +1,25 @@
 package cn.aurorian.oasis.client.animator;
 
 import cn.aurorian.ers.client.animator.GeneralAnimator;
+import cn.aurorian.ers.client.animator.MountedHeadYaw;
 import cn.aurorian.oasis.entity.tubunasusdurovela.TubunasusDurovelaEntity;
 import java.util.List;
 import net.minecraft.util.Mth;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.constant.DataTickets;
-import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.model.data.EntityModelData;
 
 public class TubunasusDurovelaAnimator extends GeneralAnimator<TubunasusDurovelaEntity> {
+    private final MountedHeadYaw mountedHeadYaw = new MountedHeadYaw(25.0f, 5.0f);
+
+    @Override
+    public void tick() {
+        super.tick();
+        mountedHeadYaw.tick(entity, entity.getRushTimer() < 200 ? 5.0f : 2.0f);
+    }
+
     public TubunasusDurovelaAnimator(TubunasusDurovelaEntity entity) {
         super(entity);
     }
@@ -32,7 +41,8 @@ public class TubunasusDurovelaAnimator extends GeneralAnimator<TubunasusDurovela
         String[] boneNames = {"neck2", "neck3"};
         List<GeoBone> bones = getBonesByName(boneNames, model);
 
-        float netHeadYaw = (float) Math.toRadians(modelData.netHeadYaw());
+        float netHeadYaw = (float) Math.toRadians(mountedHeadYaw.getModelYaw(
+                entity, animationState.getPartialTick(), modelData.netHeadYaw()));
         float headPitch = (float) Math.toRadians(modelData.headPitch());
 
         float[] amplifier = {0.5f, 0.6f};

@@ -1,13 +1,15 @@
 package cn.aurorian.ers.entity.creatures.tachypleusgladius;
 
+import cn.aurorian.ers.api.hitbox.AttackHit;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
-import cn.aurorian.ers.client.animator.KnifeHorseshoeCrabAnimator;
+import cn.aurorian.ers.client.animator.instance.KnifeHorseshoeCrabAnimator;
 import cn.aurorian.ers.entity.ErsEntity;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.creatures.tachypleusgladius.ai.CrabAmbushGoal;
 import cn.aurorian.ers.entity.creatures.tachypleusgladius.ai.CrabAttackGoal;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.entity.ai.goal.ErsHurtByTargetGoal;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -27,7 +29,6 @@ import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomSwimmingGoal;
 import net.minecraft.world.entity.ai.goal.TryFindWaterGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.animal.Bucketable;
 import net.minecraft.world.entity.animal.WaterAnimal;
@@ -38,11 +39,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class TachypleusGladiusEntity extends WaterAnimal
@@ -78,11 +79,11 @@ public class TachypleusGladiusEntity extends WaterAnimal
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(IS_WAITING, false);
-        entityData.define(COOLDOWN, 0);
-        entityData.define(FROM_BUCKET, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_WAITING, false);
+        builder.define(COOLDOWN, 0);
+        builder.define(FROM_BUCKET, false);
     }
 
     @Override
@@ -151,7 +152,7 @@ public class TachypleusGladiusEntity extends WaterAnimal
         });
         this.goalSelector.addGoal(5, new CrabAmbushGoal(this));
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(1, new ErsHurtByTargetGoal(this));
         this.targetSelector.addGoal(
                 2,
                 new NearestAttackableTargetGoal<>(
@@ -207,13 +208,14 @@ public class TachypleusGladiusEntity extends WaterAnimal
 
         AABB attackBox = new AABB(
                 startX - range, startY - range, startZ - range, startX + range, startY + range, startZ + range);
-        List<Entity> entities = this.level().getEntities(this, attackBox, entity -> entity instanceof LivingEntity);
+        List<AttackHit> hits = AttackHit.find(this, attackBox);
         double damage = this.getAttributeValue(Attributes.ATTACK_DAMAGE);
 
         boolean shouldEscape = false;
-        for (Entity target : entities) {
+        for (AttackHit hit : hits) {
+            LivingEntity target = hit.target();
             target.setAirSupply(target.getAirSupply() - 150);
-            target.hurt(this.level().damageSources().mobAttack(this), (float) damage);
+            hit.hurt(this.level().damageSources().mobAttack(this), (float) damage);
             if (target.isAlive()) {
                 shouldEscape = true;
             } else {
@@ -254,11 +256,6 @@ public class TachypleusGladiusEntity extends WaterAnimal
             }
         }
         return super.hurt(pSource, pAmount);
-    }
-
-    @Override
-    public @NotNull MobType getMobType() {
-        return MobType.ARTHROPOD;
     }
 
     public GeneralAnimator<TachypleusGladiusEntity> getAnimator() {

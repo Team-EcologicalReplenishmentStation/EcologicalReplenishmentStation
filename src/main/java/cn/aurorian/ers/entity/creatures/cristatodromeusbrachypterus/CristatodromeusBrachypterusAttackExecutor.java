@@ -13,7 +13,7 @@ public class CristatodromeusBrachypterusAttackExecutor {
     }
 
     public void executeKick(MobAttack attack, CristatodromeusBrachypterusEntity entity) {
-        if (attack.triggered || attack.animatorTick != 15) {
+        if (attack.triggered || attack.animatorTick != 17) {
             return;
         }
 

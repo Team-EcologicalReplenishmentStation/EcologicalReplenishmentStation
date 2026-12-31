@@ -41,8 +41,9 @@ public class AquicornisDinosauriformisMeleeAttackGoal extends MeleeAttackGoal {
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy, double pDistToEnemySqr) {
-        double d0 = this.getAttackReachSqr(pEnemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy) {
+        double pDistToEnemySqr = this.mob.distanceToSqr(pEnemy);
+        double d0 = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + pEnemy.getBbWidth();
         if (pDistToEnemySqr <= d0 && isTimeToAttack() && entity.getAttackState().isEmpty()) {
             this.resetAttackCooldown();
             if (entity.isAlliedTo(pEnemy)) {
@@ -52,7 +53,6 @@ public class AquicornisDinosauriformisMeleeAttackGoal extends MeleeAttackGoal {
             entity.startAttack(AttackType.DINOSAURIFORMIS_ATTACK);
 
             this.entity.swing(InteractionHand.MAIN_HAND);
-            this.entity.doHurtTarget(pEnemy);
         }
 
         if (pDistToEnemySqr > d0 - 2) {

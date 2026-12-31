@@ -13,7 +13,7 @@ public class TubunasusClyderotundaBodyControl extends GeneralVehicleBodyControl 
     @Override
     public void clientTick() {
         if (entity.isTame() && entity.getOwner() == entity.getControllingPassenger()) {
-            vehicleTick(3.5f, 3.5f, 9, 5, 9, 20, 25, 80);
+            vehicleTick(3.5f, 3.5f, 9, 5, 9, 20, 25, 80, 15);
 
         } else aiTick(35f, 2f, entity.isInWater() ? 2.3f : 10f);
     }

@@ -1,7 +1,7 @@
 package cn.aurorian.ers.entity.creatures.benthosuchusplanidens;
 
-import cn.aurorian.ers.client.animator.BenthosuchusPlanidensPlanidensAnimator;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
+import cn.aurorian.ers.client.animator.instance.BenthosuchusPlanidensPlanidensAnimator;
 import cn.aurorian.ers.entity.ErsTamable;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.ai.movecontrol.DemersalMoveControl;
@@ -11,6 +11,7 @@ import cn.aurorian.ers.entity.creatures.tachycarisgustatus.TachycarisGustatusEnt
 import cn.aurorian.ers.entity.creatures.tachypleusgladius.TachypleusGladiusEntity;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.item.ErsMobLargeBucket;
+import cn.aurorian.ers.entity.ai.goal.ErsHurtByTargetGoal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -28,7 +29,6 @@ import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingLookControl;
 import net.minecraft.world.entity.ai.goal.RandomSwimmingGoal;
 import net.minecraft.world.entity.ai.goal.TryFindWaterGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
@@ -38,16 +38,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 public class BenthosuchusPlanidensPlanidensEntity extends ErsTamable<BenthosuchusPlanidensPlanidensEntity>
         implements Bucketable {
@@ -59,27 +59,17 @@ public class BenthosuchusPlanidensPlanidensEntity extends ErsTamable<Benthosuchu
 
     public BenthosuchusPlanidensPlanidensEntity(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.moveControl = new DemersalMoveControl(this);
         this.lookControl = new SmoothSwimmingLookControl(this, 10);
-        this.setMaxUpStep(1.0F);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.0F);
         animator = new BenthosuchusPlanidensPlanidensAnimator(this);
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(FROM_BUCKET, false);
-    }
-
-    @Override
-    public boolean canBreatheUnderwater() {
-        return true;
-    }
-
-    @Override
-    public @NotNull MobType getMobType() {
-        return MobType.WATER;
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FROM_BUCKET, false);
     }
 
     @Override
@@ -93,7 +83,7 @@ public class BenthosuchusPlanidensPlanidensEntity extends ErsTamable<Benthosuchu
     }
 
     @Override
-    public boolean canBeLeashed(@NotNull Player pPlayer) {
+    public boolean canBeLeashed() {
         return false;
     }
 
@@ -147,7 +137,7 @@ public class BenthosuchusPlanidensPlanidensEntity extends ErsTamable<Benthosuchu
                 .add(Attributes.ARMOR, 4)
                 .add(Attributes.MOVEMENT_SPEED, 0.11)
                 .add(Attributes.FOLLOW_RANGE, 20)
-                .add(ForgeMod.SWIM_SPEED.get(), 5);
+                .add(NeoForgeMod.SWIM_SPEED, 5);
     }
 
     @Override
@@ -185,7 +175,7 @@ public class BenthosuchusPlanidensPlanidensEntity extends ErsTamable<Benthosuchu
             }
         });
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(0, new ErsHurtByTargetGoal(this));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, TachypleusGladiusEntity.class, true));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, TachycarisGustatusEntity.class, true));
         this.targetSelector.addGoal(
@@ -265,7 +255,7 @@ public class BenthosuchusPlanidensPlanidensEntity extends ErsTamable<Benthosuchu
 
     @Override
     public void saveToBucketTag(ItemStack pStack) {
-        this.addAdditionalSaveData(pStack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, pStack, this::addAdditionalSaveData);
     }
 
     @Override

@@ -1,6 +1,6 @@
 package cn.aurorian.ers.entity.ai.movecontrol;
 
-import cn.aurorian.ers.entity.creatures.ErsWaterAnimal;
+import cn.aurorian.ers.entity.ErsWaterAnimal;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
@@ -45,7 +45,10 @@ public class ErsWaterAnimalMoveControl extends MoveControl {
                 if (this.mob.isInWater()) {
 
                     if (Mth.abs(Mth.degreesDifference(this.fish.getYRot(), this.fish.yBodyRot))
-                            < (fish.isSprinting() ? 5 : 1)) this.mob.setSpeed($$5 * this.inWaterSpeedModifier);
+                            < (this.fish.isSprinting() ? 5.0F : 1.0F)) {
+                        this.mob.setSpeed($$5 * this.inWaterSpeedModifier);
+                    }
+                    this.mob.setXxa(0.0F);
 
                     double $$6 = Math.sqrt($$0 * $$0 + $$2 * $$2);
                     float $$8;

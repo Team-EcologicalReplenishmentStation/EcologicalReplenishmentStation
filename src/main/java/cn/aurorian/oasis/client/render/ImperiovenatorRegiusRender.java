@@ -1,7 +1,8 @@
 package cn.aurorian.oasis.client.render;
 
+import net.neoforged.neoforge.network.PacketDistributor;
+
 import cn.aurorian.ers.client.render.entity.ErsRenderer;
-import cn.aurorian.ers.init.ErsNetwork;
 import cn.aurorian.ers.packet.ErsTamableTrackFoodPacket;
 import cn.aurorian.oasis.client.model.RegiusModel;
 import cn.aurorian.oasis.client.render.layer.RegiusHiddenLayer;
@@ -25,8 +26,9 @@ public class ImperiovenatorRegiusRender extends ErsRenderer<ImperiovenatorRegius
             PoseStack poseStack,
             float ageInTicks,
             float rotationYaw,
-            float partialTick) {
-        super.applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick);
+            float partialTick,
+            float nativeScale) {
+        super.applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
         float scale = animatable.getScale();
         poseStack.scale(scale, scale, scale);
     }
@@ -41,10 +43,7 @@ public class ImperiovenatorRegiusRender extends ErsRenderer<ImperiovenatorRegius
             float partialTick,
             int packedLight,
             int packedOverlay,
-            float red,
-            float green,
-            float blue,
-            float alpha) {
+            int packedColor) {
         super.renderFinal(
                 poseStack,
                 animatable,
@@ -54,13 +53,10 @@ public class ImperiovenatorRegiusRender extends ErsRenderer<ImperiovenatorRegius
                 partialTick,
                 packedLight,
                 packedOverlay,
-                red,
-                green,
-                blue,
-                alpha);
+                packedColor);
         model.getBone("food").ifPresent(bone -> {
             if (!animatable.getAttackState().isEmpty()) {
-                ErsNetwork.INSTANCE.sendToServer(new ErsTamableTrackFoodPacket(
+                PacketDistributor.sendToServer(new ErsTamableTrackFoodPacket(
                         animatable.getId(),
                         new Vector3f((float) bone.getLocalPosition().x, (float) bone.getLocalPosition().y, (float)
                                 bone.getLocalPosition().z)));

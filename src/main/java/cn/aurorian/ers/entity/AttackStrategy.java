@@ -12,6 +12,8 @@ import cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus.EosuchosaurusAntiq
 import cn.aurorian.ers.entity.creatures.eosuchosaurusantiquus.EosuchosaurusAntiquusEntity;
 import cn.aurorian.ers.entity.creatures.latimeriasuchomimus.LatimeriaSuchomimusEntity;
 import cn.aurorian.ers.entity.creatures.latimeriasuchomimus.SuchomimusAttackExecutor;
+import cn.aurorian.ers.entity.creatures.pterochirusdux.PterochirusDuxAttackExecutor;
+import cn.aurorian.ers.entity.creatures.pterochirusdux.PterochirusDuxEntity;
 import cn.aurorian.ers.entity.creatures.terridensaurussaevus.SaevusAttackExecutor;
 import cn.aurorian.ers.entity.creatures.terridensaurussaevus.TerridensaurusSaevusEntity;
 import cn.aurorian.ers.init.ErsItems;
@@ -81,9 +83,14 @@ public class AttackStrategy {
             (attack, mount) -> EosuchosaurusAntiquusAttackExecutor.getInstance()
                     .executeTurningAttack(attack, (EosuchosaurusAntiquusEntity) mount);
 
-    public static final AttackExecutor CRISTATODROMEUS_KICK_STRATEGY =
+    public static final AttackExecutor BRACHYPTERUS_KICK_STRATEGY =
             (attack, entity) -> CristatodromeusBrachypterusAttackExecutor.getInstance()
                     .executeKick(attack, (CristatodromeusBrachypterusEntity) entity);
+
+    public static final AttackExecutor DUX_ATTACK_STRATEGY = ((attack, entity) ->
+            PterochirusDuxAttackExecutor.getInstance().executeAttack(attack, (PterochirusDuxEntity) entity));
+    public static final AttackExecutor DUX_FALL_ON_GROUND_STRATEGY = ((attack, entity) ->
+            PterochirusDuxAttackExecutor.getInstance().executeFallOnGround(attack, (PterochirusDuxEntity) entity));
 
     public static final AttackExecutor REGUIS_ATTACK_STRATEGY = (attack, mount) ->
             ImperiovenatorRegiusAttackExecutor.getInstance().executeAttack(attack, (ErsTamableVehicle<?>) mount);

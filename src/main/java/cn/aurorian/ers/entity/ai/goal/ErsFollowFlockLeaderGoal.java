@@ -1,6 +1,6 @@
 package cn.aurorian.ers.entity.ai.goal;
 
-import cn.aurorian.ers.entity.creatures.ErsWaterAnimal;
+import cn.aurorian.ers.entity.ErsWaterAnimal;
 import com.mojang.datafixers.DataFixUtils;
 import java.util.List;
 import java.util.function.Predicate;

@@ -3,15 +3,16 @@ package cn.aurorian.ers.mixin;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.init.ErsTagKeys;
 import net.minecraft.core.NonNullList;
-import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = ShapelessRecipe.class)
 public abstract class MixinShapelessRecipe {
@@ -23,23 +24,21 @@ public abstract class MixinShapelessRecipe {
     @Final
     ItemStack result;
 
-    @Redirect(
-            method = "matches(Lnet/minecraft/world/inventory/CraftingContainer;Lnet/minecraft/world/level/Level;)Z",
-            at =
-                    @At(
-                            value = "INVOKE",
-                            target =
-                                    "Lnet/minecraft/world/entity/player/StackedContents;accountStack(Lnet/minecraft/world/item/ItemStack;I)V"))
-    public void matches(StackedContents instance, ItemStack itemStack, int pAmount) {
-        if (result.is(ErsItems.FISH_FILLET.get())) {
-            boolean isKnownFish = itemStack.is(ErsTagKeys.KNOWN_FISH);
-            boolean recipeAllowsKnownFish = ingredients.stream().anyMatch(MixinShapelessRecipe::isKnownFishOnly);
-            if (!isKnownFish || recipeAllowsKnownFish) {
-                instance.accountStack(itemStack, 1);
+    @Inject(
+            method = "matches(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/world/level/Level;)Z",
+            at = @At("HEAD"),
+            cancellable = true)
+    private void ers$excludeKnownFishFromGenericRecipes(
+            CraftingInput input, net.minecraft.world.level.Level level, CallbackInfoReturnable<Boolean> cir) {
+        if (result.is(ErsItems.FISH_FILLET.get())
+                && ingredients.stream().noneMatch(MixinShapelessRecipe::isKnownFishOnly)) {
+            for (ItemStack itemStack : input.items()) {
+                if (itemStack.is(ErsTagKeys.KNOWN_FISH)) {
+                    cir.setReturnValue(false);
+                    return;
+                }
             }
-            return;
         }
-        instance.accountStack(itemStack, 1);
     }
 
     private static boolean isKnownFishOnly(Ingredient ingredient) {

@@ -21,7 +21,8 @@ public class TubunasusDurovelaBodyControl extends GeneralVehicleBodyControl {
                     entity.getRushTimer() < 100 ? 9 : 0,
                     20,
                     25,
-                    80);
+                    80,
+                    15);
 
         } else aiTick(35f, 2f, entity.isInWater() ? 2.3f : 10f);
     }

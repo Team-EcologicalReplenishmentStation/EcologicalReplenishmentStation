@@ -3,9 +3,8 @@ package cn.aurorian.ers.entity.ai.goal;
 import cn.aurorian.ers.entity.ErsTamableVehicle;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 
-public class MobAlertLeaderGoal extends HurtByTargetGoal {
+public class MobAlertLeaderGoal extends ErsHurtByTargetGoal {
     public ErsTamableVehicle<?> mob;
 
     public MobAlertLeaderGoal(PathfinderMob pMob, Class<?>... pToIgnoreDamage) {

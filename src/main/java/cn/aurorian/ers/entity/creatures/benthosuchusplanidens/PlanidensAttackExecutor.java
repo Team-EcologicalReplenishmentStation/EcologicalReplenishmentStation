@@ -38,26 +38,26 @@ public class PlanidensAttackExecutor {
             attack.judgementTarget.setXRot(90);
             if (attack.judgementTarget.isDeadOrDying()) {
                 attack.animatorTick = 0;
-                entity.stopTriggeredAnimation("attack", "hold");
+                entity.stopTriggeredAnim("attack", "hold");
             }
         } else {
             attack.animatorTick = 0;
-            entity.stopTriggeredAnimation("attack", "hold");
+            entity.stopTriggeredAnim("attack", "hold");
         }
 
         if (attack.animatorTick == 1) {
             attack.judgementTarget.stopRiding();
-            entity.stopTriggeredAnimation("attack", "hold");
+            entity.stopTriggeredAnim("attack", "hold");
         }
     }
 
     private void reduceEquipmentDurability(LivingEntity target) {
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getType() != EquipmentSlot.Type.ARMOR) {
+            if (!slot.isArmor()) {
                 continue;
             }
 
-            target.getItemBySlot(slot).hurtAndBreak(250, target, broken -> broken.broadcastBreakEvent(slot));
+            target.getItemBySlot(slot).hurtAndBreak(250, target, slot);
         }
     }
 }

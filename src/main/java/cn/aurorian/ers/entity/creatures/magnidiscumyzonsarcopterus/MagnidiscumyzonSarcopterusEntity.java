@@ -1,7 +1,7 @@
 package cn.aurorian.ers.entity.creatures.magnidiscumyzonsarcopterus;
 
 import cn.aurorian.ers.client.animator.GeneralAnimator;
-import cn.aurorian.ers.client.animator.MagnidiscumyzonSarcopterusAnimator;
+import cn.aurorian.ers.client.animator.instance.MagnidiscumyzonSarcopterusAnimator;
 import cn.aurorian.ers.entity.ErsEntity;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.ai.movecontrol.DemersalMoveControl;
@@ -25,10 +25,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class MagnidiscumyzonSarcopterusEntity extends AbstractFish
@@ -106,9 +106,9 @@ public class MagnidiscumyzonSarcopterusEntity extends AbstractFish
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(EATING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(EATING, false);
     }
 
     @Override

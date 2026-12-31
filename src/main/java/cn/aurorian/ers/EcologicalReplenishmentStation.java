@@ -1,25 +1,25 @@
 package cn.aurorian.ers;
 
 import cn.aurorian.ers.client.ErsDataTickets;
+import cn.aurorian.ers.client.animator.AnimationLibrary;
 import cn.aurorian.ers.client.gui.VehicleStaminaRenderer;
 import cn.aurorian.ers.config.ErsClientConfig;
 import cn.aurorian.ers.config.ErsServerConfig;
 import cn.aurorian.ers.init.*;
 import cn.aurorian.oasis.init.*;
+import cn.aurorian.oasis.init.OasisBlocks;
+import cn.aurorian.oasis.init.OasisItems;
 import java.util.Locale;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import software.bernie.geckolib.GeckoLib;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 
-@EventBusSubscriber
 @Mod(EcologicalReplenishmentStation.MODID)
 public class EcologicalReplenishmentStation {
 
@@ -29,20 +29,21 @@ public class EcologicalReplenishmentStation {
     public static boolean PrehistoricFaunaLoaded;
     public static boolean leawindLoaded = false;
 
-    public EcologicalReplenishmentStation(FMLJavaModLoadingContext context) {
-        GeckoLib.initialize();
-        initRegister(context.getModEventBus());
-        context.getModEventBus().addListener(this::commonSetup);
-        context.getModEventBus().addListener(this::setupClient);
-        ErsClientConfig.register(context);
-        ErsServerConfig.register(context);
+    public EcologicalReplenishmentStation(IEventBus modEventBus, ModContainer modContainer) {
+        initRegister(modEventBus);
+        modEventBus.addListener(this::commonSetup);
+        modEventBus.addListener(this::setupClient);
+        ErsClientConfig.register(modContainer);
+        ErsServerConfig.register(modContainer);
 
         if (FMLEnvironment.dist.isClient()) {
-            context.getModEventBus().addListener(VehicleStaminaRenderer::registerStaminaOverlay);
+            modEventBus.addListener(VehicleStaminaRenderer::registerStaminaOverlay);
         }
     }
 
     private void initRegister(IEventBus eventBus) {
+        ErsAttachments.register(eventBus);
+        ErsVehicleAi.register(eventBus);
         ErsEntities.register(eventBus);
         ErsContainers.register(eventBus);
         ErsBlocks.register(eventBus);
@@ -50,7 +51,6 @@ public class EcologicalReplenishmentStation {
         ErsItems.register(eventBus);
         ErsMobEffects.register(eventBus);
         ErsCreativeTab.register(eventBus);
-        ErsNetwork.register();
         ErsSerializers.register(eventBus);
         ErsDataTickets.register();
         ErsSounds.SOUND_EVENTS.register(eventBus);
@@ -60,6 +60,7 @@ public class EcologicalReplenishmentStation {
 
         OasisEntities.register(eventBus);
         OasisBlocks.register(eventBus);
+        cn.aurorian.oasis.world.OasisTreeWorldgen.register(eventBus);
         OasisBlockEntities.register(eventBus);
         OasisContainers.register(eventBus);
         OasisItems.register(eventBus);
@@ -73,10 +74,10 @@ public class EcologicalReplenishmentStation {
         AlexsMobsLoaded = ModList.get().isLoaded("alexsmobs");
         PrehistoricFaunaLoaded = ModList.get().isLoaded("prehistoricfauna");
         ErsItems.registerComposterBlock();
-        OasisPotionRecipe.registerRecipes();
     }
 
     public void setupClient(FMLClientSetupEvent event) {
+        AnimationLibrary.init();
         leawindLoaded = ModList.get().isLoaded("leawind_third_person");
         ItemProperties.register(
                 ErsItems.DRAGON_CLAW_HARPOON.get(),

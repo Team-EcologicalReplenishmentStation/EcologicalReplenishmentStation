@@ -1,5 +1,6 @@
 package cn.aurorian.ers;
 
+import cn.aurorian.ers.api.hitbox.SubHitboxEntity;
 import cn.aurorian.ers.block.ArtificialNestBlock;
 import cn.aurorian.ers.block.be.ArtificialNestBlockEntity;
 import cn.aurorian.ers.entity.ErsTamable;
@@ -8,6 +9,8 @@ import cn.aurorian.ers.item.egg.ErsEgg;
 import cn.aurorian.oasis.Oasis;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.EntityHitResult;
 import snownee.jade.api.*;
 import snownee.jade.api.config.IPluginConfig;
 
@@ -20,6 +23,22 @@ public class ErsJadePlugin implements IWailaPlugin {
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
+        registration.addRayTraceCallback((hitResult, accessor, originalAccessor) -> {
+            if (!(accessor instanceof EntityAccessor entityAccessor)
+                    || !(entityAccessor.getRawEntity() instanceof SubHitboxEntity part)) {
+                return accessor;
+            }
+
+            Entity parent = part.getParent();
+            if (parent == null || !parent.isAlive() || registration.shouldHide(parent)) return null;
+
+            return registration.entityAccessor()
+                    .from(entityAccessor)
+                    .entity(parent)
+                    .hit(new EntityHitResult(parent, entityAccessor.getHitResult().getLocation()))
+                    .requireVerification()
+                    .build();
+        });
         // 注册实体组件提供者
         registration.registerEntityComponent(AgeProvider.INSTANCE, ErsTamable.class);
         registration.registerEntityComponent(FoodProvider.INSTANCE, ErsTamable.class);
@@ -69,7 +88,7 @@ public class ErsJadePlugin implements IWailaPlugin {
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
             if (accessor.getBlockEntity() instanceof ArtificialNestBlockEntity entity) {
                 if (entity.getEgg().isEmpty()) return;
-                ErsEgg eggItem = (ErsEgg) entity.getEgg().getItem();
+                ErsEgg<?> eggItem = (ErsEgg<?>) entity.getEgg().getItem();
                 int timer = entity.getHatchingTime() * 100 / eggItem.getHatchTime();
 
                 tooltip.add(Component.translatable("tooltip.ers.hatch", "§a" + timer));

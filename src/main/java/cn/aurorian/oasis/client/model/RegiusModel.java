@@ -4,7 +4,7 @@ import cn.aurorian.ers.molang.ErsMolang;
 import cn.aurorian.oasis.Oasis;
 import cn.aurorian.oasis.entity.imperiovenatorregius.ImperiovenatorRegiusEntity;
 import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.core.molang.MolangParser;
+import software.bernie.geckolib.loading.math.MathParser;
 
 public class RegiusModel extends OasisModel<ImperiovenatorRegiusEntity> {
     @Override
@@ -54,16 +54,17 @@ public class RegiusModel extends OasisModel<ImperiovenatorRegiusEntity> {
     }
 
     @Override
-    public void applyMolangQueries(ImperiovenatorRegiusEntity animatable, double animTime) {
-        super.applyMolangQueries(animatable, animTime);
-        MolangParser parser = MolangParser.INSTANCE;
+    public void applyMolangQueries(software.bernie.geckolib.animation.AnimationState<ImperiovenatorRegiusEntity> animationState, double animTime) {
+        super.applyMolangQueries(animationState, animTime);
+        ImperiovenatorRegiusEntity animatable = animationState.getAnimatable();
+        MathParser parser = new MathParser();
         if (animatable.getRotDirection().isNone()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 0);
+            parser.setVariable(ErsMolang.V_TURN, () -> 0);
         } else if (animatable.getRotDirection().isRight()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 70);
+            parser.setVariable(ErsMolang.V_TURN, () -> 70);
 
         } else if (animatable.getRotDirection().isLeft()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> -70);
+            parser.setVariable(ErsMolang.V_TURN, () -> -70);
         }
     }
 }

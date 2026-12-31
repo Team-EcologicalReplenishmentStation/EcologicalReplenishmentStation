@@ -40,14 +40,15 @@ public class CristatodromeusBrachypterusMeleeAttackGoal extends MeleeAttackGoal 
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity enemy, double distanceToEnemySqr) {
-        double reach = this.getAttackReachSqr(enemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity enemy) {
+        double distanceToEnemySqr = this.mob.distanceToSqr(enemy);
+        double reach = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + enemy.getBbWidth();
         if (distanceToEnemySqr <= reach
                 && isTimeToAttack()
                 && entity.getAttackState().isEmpty()) {
             this.resetAttackCooldown();
             if (!entity.isAlliedTo(enemy)) {
-                entity.startAttack(AttackType.CRISTATODROMEUS_KICK);
+                entity.startAttack(AttackType.BRACHYPTERUS_KICK);
             }
         }
 

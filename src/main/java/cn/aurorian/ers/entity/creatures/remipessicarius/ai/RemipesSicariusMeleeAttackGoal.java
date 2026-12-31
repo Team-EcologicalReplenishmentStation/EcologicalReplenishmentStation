@@ -28,8 +28,9 @@ public class RemipesSicariusMeleeAttackGoal extends MeleeAttackGoal {
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity enemy, double distanceToEnemySqr) {
-        double reach = this.getAttackReachSqr(enemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity enemy) {
+        double distanceToEnemySqr = this.mob.distanceToSqr(enemy);
+        double reach = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + enemy.getBbWidth();
         if (distanceToEnemySqr <= reach && this.isTimeToAttack() && !this.mob.isAlliedTo(enemy)) {
             this.resetAttackCooldown();
             this.mob.triggerAnim("attack", "attack");

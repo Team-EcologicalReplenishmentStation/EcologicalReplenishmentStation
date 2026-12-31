@@ -76,7 +76,11 @@ public class SarcopterusEatGoal extends Goal {
                     .withParameter(LootContextParams.ORIGIN, this.entity.position())
                     .withParameter(LootContextParams.THIS_ENTITY, this.entity)
                     .create(LootContextParamSets.GIFT);
-            LootTable lootTable = this.entity.level().getServer().getLootData().getLootTable(LOOT_TABLE);
+            LootTable lootTable = this.entity.level()
+                    .getServer()
+                    .reloadableRegistries()
+                    .getLootTable(net.minecraft.resources.ResourceKey.create(
+                            net.minecraft.core.registries.Registries.LOOT_TABLE, LOOT_TABLE));
 
             for (ItemStack stack : lootTable.getRandomItems(params)) {
                 this.entity

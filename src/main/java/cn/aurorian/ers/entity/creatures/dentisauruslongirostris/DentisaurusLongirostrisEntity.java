@@ -1,29 +1,35 @@
 package cn.aurorian.ers.entity.creatures.dentisauruslongirostris;
 
+import cn.aurorian.ers.entity.Feedable;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import cn.aurorian.ers.EcologicalReplenishmentStation;
+import cn.aurorian.ers.api.ProjectileDeflector;
+import cn.aurorian.ers.api.hitbox.GeckoHitboxProfile;
+import cn.aurorian.ers.api.hitbox.GeckoHitboxProfile.Region;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
-import cn.aurorian.ers.client.animator.SwampDragonAnimator;
+import cn.aurorian.ers.client.animator.instance.SwampDragonAnimator;
 import cn.aurorian.ers.entity.*;
-import cn.aurorian.ers.entity.ai.AttackFishGoal;
-import cn.aurorian.ers.entity.ai.ErsTamableLookAtPlayerGoal;
-import cn.aurorian.ers.entity.ai.ErsTamableVehicleRandomSwimGoal;
+import cn.aurorian.ers.entity.ai.ErsSleepController.Schedule;
+import cn.aurorian.ers.entity.creatures.dentisauruslongirostris.ai.DentisaurusAttackFishGoal;
 import cn.aurorian.ers.entity.ai.goal.*;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
 import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
-import cn.aurorian.ers.entity.creatures.dentisauruslongirostris.ai.DentisaurusLongirostrisMeleeAttackGoal;
+import cn.aurorian.ers.entity.creatures.dentisauruslongirostris.ai.DentisaurusBrain;
 import cn.aurorian.ers.entity.creatures.dentisauruslongirostris.inventory.DentisaurusLongirostrisMenuProvider;
+import cn.aurorian.ers.block.NestBlock;
 import cn.aurorian.ers.init.ErsBlocks;
 import cn.aurorian.ers.init.ErsItems;
-import cn.aurorian.ers.init.ErsNetwork;
 import cn.aurorian.ers.init.ErsSounds;
 import cn.aurorian.ers.item.ErsMobLargeBucket;
 import cn.aurorian.ers.packet.VehicleJumpInWaterPacket;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.util.SimpleAnimationSpeedHandler;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
-import cn.aurorian.ers.util.TickHelper;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.Dynamic;
 import java.util.List;
-import java.util.UUID;
 import java.util.function.IntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -31,6 +37,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -47,13 +54,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
-import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.entity.animal.Bucketable;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.player.Player;
@@ -62,25 +69,43 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
-import software.bernie.geckolib.core.animation.AnimatableManager.ControllerRegistrar;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.RawAnimation;
 
-public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<DentisaurusLongirostrisEntity>
+public class DentisaurusLongirostrisEntity extends ErsGeckoHitboxVehicle<DentisaurusLongirostrisEntity>
         implements ContainerListener,
                 HasCustomInventoryScreen,
                 Bucketable,
-                VariantHolder<DentisaurusLongirostrisEntity.Variant> {
+                ProjectileDeflector,
+                VariantHolder<DentisaurusLongirostrisEntity.Variant>, Feedable {
+    private static final GeckoHitboxProfile HITBOX_PROFILE = GeckoHitboxProfile.forEntityModels(
+            DentisaurusLongirostrisEntity.class, EcologicalReplenishmentStation.prefix("dentisaurus_longirostris"), List.of(
+            new Region("head", List.of("Head", "Jaw", "Jaw_Masseter", "Masseter", "Pouch_2", "bone", "bone2"),
+                    List.of("helmet", "Finishes", "Finishes2")),
+            new Region("neck", List.of("Neck_A", "Neck_B", "Neck_C", "Neck_D", "Neck_E",
+                    "Pouch", "bone3", "bone4"), List.of()),
+            new Region("torso", List.of("body_up", "Waist_A", "Waist_B", "Chest",
+                    "Waist_A_Fin_rotatecontroller"), List.of("Armour6_1", "Armour6_2", "Armour6_3")),
+            forelimb("Left", "Armour7", "Armour10"),
+            forelimb("Right", "Armour8", "Armour9"),
+            hindlimb("Left"),
+            hindlimb("Right"),
+            new Region("tail_base", List.of("Tail_A", "Tail_B", "Tail_C", "Tail_D"), List.of("Armour11"), 0.05F),
+            new Region("tail_middle", List.of("Tail_E", "Tail_F", "Tail_G", "Tail_H", "Tail_I"),
+                    List.of("Armour12"), 0.05F),
+            new Region("tail_tip", 0.05F, "Tail_J", "Tail_K", "Tail_L", "Tail_M")));
+
+    private int nextAdultIdleAnimation;
     private final GeneralAnimator<DentisaurusLongirostrisEntity> animator;
 
     private static final float BASE_MOVE_SPEED = 0.25f;
@@ -103,14 +128,15 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     public static final EntityDataAccessor<Integer> FILLED_FISH =
             SynchedEntityData.defineId(DentisaurusLongirostrisEntity.class, EntityDataSerializers.INT);
 
+
     public DentisaurusLongirostrisEntity(
             EntityType<? extends DentisaurusLongirostrisEntity> pEntityType, Level pLevel) {
-        super(pEntityType, pLevel);
+        super(pEntityType, pLevel, HITBOX_PROFILE, new ModelOrientation(55, -55, 100, 10, 1.5F, 0.5F));
         animator = new SwampDragonAnimator(this);
         this.createInventory();
         switchNavigator(true);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
-        this.setMaxUpStep(2f);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(2f);
         this.SWIM_COST = 0.1f;
         this.SPRINT_COST = 0.15f;
         this.RECOVER = 0.25f;
@@ -118,6 +144,23 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
 
         this.doAgeTick = true;
         this.doHunger = true;
+    }
+
+    private static Region forelimb(String side, String armArmor, String wingArmor) {
+        return new Region(side.toLowerCase(java.util.Locale.ROOT) + "_arm",
+                bones(side, "Arm", "ForeArm", "Hand", "xiaomuzhi", "zhijian4", "zhongzhi", "zhijian3",
+                        "shizhi", "zhijian2", "damuzhi", "zhijian", "Wing_A", "Wing_B", "Wing_D", "Wing_C"),
+                List.of(armArmor, wingArmor));
+    }
+
+    private static Region hindlimb(String side) {
+        return new Region(side.toLowerCase(java.util.Locale.ROOT) + "_leg",
+                bones(side, "Leg_A", "Leg_B", "Leg_C", "Foot", "dajiaozhi", "jiaozhijian", "erjiaozhi",
+                        "jiaozhijian2", "sanjiaozhi", "jiaozhijian3", "sijiaozhi", "jiaozhijian4"), List.of());
+    }
+
+    private static List<String> bones(String side, String... names) {
+        return java.util.Arrays.stream(names).map(name -> side + "_" + name).toList();
     }
 
     protected void switchNavigator(boolean onLand) {
@@ -202,27 +245,34 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     }
 
     @Override
+    protected Brain.Provider<DentisaurusLongirostrisEntity> brainProvider() {
+        return DentisaurusBrain.provider();
+    }
+
+    @Override
+    protected Brain<DentisaurusLongirostrisEntity> makeBrain(Dynamic<?> data) {
+        return DentisaurusBrain.create(this, data);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Brain<DentisaurusLongirostrisEntity> getBrain() {
+        return (Brain<DentisaurusLongirostrisEntity>) super.getBrain();
+    }
+
+    @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1, new DentisaurusLongirostrisMeleeAttackGoal(this, 2, false));
-        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.2D, 7.0F, 4.0F, 64F, false));
-        goalSelector.addGoal(5, new ErsTamableVehicleRandomSwimGoal(this, 1));
-        goalSelector.addGoal(5, new MobWanderGoal(this, 1.2) {
-            @Override
-            public boolean canUse() {
-                return super.canUse() && ((ErsTamable<?>) this.mob).updateSkyBrightness() > 4;
-            }
-        });
-        goalSelector.addGoal(6, new ErsTamableLookAtPlayerGoal(this, Player.class, 6.0F));
+        registerHighGroundRetreat();
         targetSelector.addGoal(1, new ErsTamableHurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true) {
             @Override
             public boolean canUse() {
-                return super.canUse() && !isTame() && isMature() && !mightBeSleeping();
+                return !isRestingForSleep() && !isTame() && isMature() && super.canUse();
             }
         });
         targetSelector.addGoal(2, new ErsTamableOwnerHurtByTargetGoal(this));
         targetSelector.addGoal(3, new ErsTamableOwnerHurtTargetGoal(this));
-        targetSelector.addGoal(4, new AttackFishGoal(this, AbstractFish.class, Boolean.TRUE));
+        targetSelector.addGoal(4, new DentisaurusAttackFishGoal(this));
     }
 
     @Override
@@ -242,43 +292,17 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     }
 
     @Override
-    public boolean mightBeSleeping() {
-        return updateSkyBrightness() < 4
-                && this.getControllingPassenger() == null
-                && getCommand() == 0
-                && this.getAttackState().getType() == AttackType.EMPTY
-                && this.getTarget() == null
-                && !this.isInWater()
-                && !isBloody();
+    protected Schedule sleepSchedule() {
+        return Schedule.DAY;
     }
 
     @Override
     public void tick() {
         super.tick();
         if (isClientSide()) {
-            boolean flag2 = onGround() && !isMoving() && this.getAttackState().getType() == AttackType.EMPTY;
-
-            if (this.tickCount > this.entityData.get(NEXT_CHANGE_TIME)) {
-                this.entityData.set(
-                        NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
-                int newState = RandomSource.create().nextInt(4);
-                if (newState != 0 && flag2) {
-                    if (getCommand() == 1) {
-                        if (newState == 1) {
-                            triggerAnim("extra", "idle_sit4");
-                        } else if (newState == 2) {
-                            triggerAnim("extra", "idle_sit2");
-                        } else {
-                            triggerAnim("extra", "idle_sit3");
-                        }
-                    } else if (updateSkyBrightness() > 4) {
-                        if (newState == 1) {
-                            triggerAnim("extra", "idle2");
-                        } else {
-                            triggerAnim("extra", "idle3");
-                        }
-                    }
-                }
+            if (!isMature() && tickCount > entityData.get(NEXT_CHANGE_TIME)) {
+                entityData.set(NEXT_CHANGE_TIME, tickCount + random.nextIntBetweenInclusive(200, 400));
+                tryPlayIdleAnimation();
             }
             if (this.isMoving()) {
                 updateMount();
@@ -286,29 +310,15 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
         }
 
         if (!isClientSide()) {
-            if (this.tickCount > this.entityData.get(NEXT_CHANGE_TIME) && isMature()) {
-                boolean flag2 = onGround()
-                        && !isMoving()
-                        && this.getAttackState().getType() == AttackType.EMPTY
-                        && getTarget() == null;
-                if (flag2 && getCommand() == 0 && isInWater() && onGround() && getWaterDepth() < 3) {
-                    if (level().random.nextFloat() < 0.25f) {
-                        this.navigation.stop();
-                        this.entityData.set(
-                                NEXT_CHANGE_TIME,
-                                this.tickCount + RandomSource.create().nextIntBetweenInclusive(1200, 1600));
-                        startAttack(AttackType.SWAMP_DRAGON_CATCH_FISH_SMALL);
-                    } else if (level().random.nextFloat() < 0.5f) {
-                        this.navigation.stop();
-                        this.entityData.set(
-                                NEXT_CHANGE_TIME,
-                                this.tickCount + RandomSource.create().nextIntBetweenInclusive(1200, 1600));
-                        startAttack(AttackType.SWAMP_DRAGON_CATCH_FISH_MIDDLE);
-                    }
+            tickCommonServer();
+            if (isMature()) {
+                if (nextAdultIdleAnimation == 0) {
+                    nextAdultIdleAnimation = tickCount + random.nextIntBetweenInclusive(200, 400);
+                } else if (tickCount > nextAdultIdleAnimation) {
+                    nextAdultIdleAnimation = tickCount + random.nextIntBetweenInclusive(200, 400);
+                    tryPlayIdleAnimation();
                 }
             }
-
-            tickCommonServer();
 
             if (tickCount % 20 == 0) {
                 int filledSlots = 0;
@@ -331,6 +341,21 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
             if (isMature() && this.isSprinting()) {
                 stompEffect(3f, 3f, checkEquipment(ErsItems.SCRATCHING_BOARD.get()) ? 4f : 2f);
             }
+        }
+    }
+
+    private void tryPlayIdleAnimation() {
+        if (isRestingForSleep() || !onGround() || isMoving() || !getAttackState().isEmpty()) return;
+        int choice = random.nextInt(4);
+        if (choice == 0) return;
+        if (getCommand() == 1) {
+            triggerAnim("extra", switch (choice) {
+                case 1 -> "idle_sit4";
+                case 2 -> "idle_sit2";
+                default -> "idle_sit3";
+            });
+        } else if (updateSkyBrightness() > 4) {
+            triggerAnim("extra", choice == 1 ? "idle2" : "idle3");
         }
     }
 
@@ -391,7 +416,7 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     }
 
     @Override
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose pPose) {
+    public @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pPose) {
         int age = getAgeInDays();
         float scale;
         if (this.isMature()) {
@@ -461,23 +486,28 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
             player.displayClientMessage(Component.translatable("ers.command." + commandText), true);
         }
 
-        if (!isClientSide() && (isFood(player.getMainHandItem()))) {
-            if (!this.isTame()
-                    && this.getAgeInDays() < 1
-                    && player.getMainHandItem().is(ErsItems.FISH_FEED.get())) {
-                if (this.random.nextInt(3) == 0 && !ForgeEventFactory.onAnimalTame(this, player)) {
-                    this.tame(player);
-                    this.level().broadcastEntityEvent(this, (byte) 7);
-                } else {
-                    this.level().broadcastEntityEvent(this, (byte) 6);
-                }
-            } else if (this.isTame()) {
-                this.feed(player.getMainHandItem().is(ItemTags.FISHES) ? 1 : 5);
-                this.heal(player.getMainHandItem().is(ItemTags.FISHES) ? 3 : 5);
-                player.getMainHandItem().shrink(1);
-            }
+        if (pHand == InteractionHand.MAIN_HAND && tryFeed(player, pHand)) {
+            return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (isFood(player.getItemInHand(pHand))) return InteractionResult.PASS;
         return super.mobInteract(player, pHand);
+    }
+
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isTame() ? isFood(stack) : getAgeInDays() < 1 && stack.is(ErsItems.FISH_FEED.get());
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (!isTame()) {
+            boolean success = random.nextInt(3) == 0 && !EventHooks.onAnimalTame(this, player);
+            if (success) tame(player);
+            level().broadcastEntityEvent(this, success ? (byte) 7 : (byte) 6);
+        } else {
+            feed(stack.is(ItemTags.FISHES) ? 1 : 5);
+            heal(stack.is(ItemTags.FISHES) ? 3 : 5);
+        }
     }
 
     private void generateFeces() {
@@ -517,17 +547,6 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
         }
     }
 
-    private void placeNest() {
-        if (this.level().isClientSide) return;
-        BlockState state = ErsBlocks.SWAMP_DRAGON_NEST.get().defaultBlockState();
-        BlockPos pos = this.blockPosition();
-        Level level = this.level();
-
-        if (level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isSolidRender(level, pos.below())) {
-            level.setBlock(pos, state, 3);
-        }
-    }
-
     @Override
     protected @Nullable SoundEvent getHurtSound(@NotNull DamageSource pDamageSource) {
         return ErsSounds.LONGIROSTRIS_HURT.get();
@@ -540,29 +559,23 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
 
     @Override
     protected @NotNull Vec3 getRiddenInput(@NotNull Player player, @NotNull Vec3 pTravelVector) {
-        if (this.rideSpeed != 0 || player.jumping) {
+        if (this.rideSpeed != 0 || cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player)) {
             updateMount();
             if (getCommand() == 1) this.setCommand(0);
         }
         if (this.isInFluidType()) {
             float y = 0;
-            if (player.jumping && (getSwimState() != 1 || wasEyeInWater)) {
+            if (cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player) && (getSwimState() != 1 || wasEyeInWater)) {
                 y = 0.45f;
                 if (!wasEyeInWater && getSwimState() != 3) setSwimState(1);
             } else if (isDiving() && getSwimState() != 1) {
                 y = -0.4f;
             }
 
-            if (rideSpeed > 0.1 && getSwimState() == 1) {
-                if (this.horizontalCollision && !onGround()) {
-                    y = 0.8f;
-                }
-            }
-
             if (!getAttackState().getType().canMove()) y = 0;
             return new Vec3(0, y, this.rideSpeed);
         } else {
-            if (onGround() && player.jumping && getAttackState().isEmpty()) {
+            if (onGround() && cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player) && getAttackState().isEmpty()) {
                 startAttack(AttackType.SWAMP_DRAGON_JUMP);
                 this.setDeltaMovement(this.getDeltaMovement().scale(2).add(0, 1, 0));
             }
@@ -591,7 +604,7 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
                         (float) this.getAttribute(Attributes.MOVEMENT_SPEED).getValue();
                 this.rideSpeed = Mth.approach(
                         this.rideSpeed,
-                        isSprinting() ? baseSpeed * 2.2f : isInWater() ? 1.25f * baseSpeed : baseSpeed,
+                        isSprinting() ? baseSpeed * 2.2f : baseSpeed,
                         ACCELERATION);
             } else {
                 this.rideSpeed = Mth.approach(this.rideSpeed, 0, ACCELERATION * 2);
@@ -602,94 +615,21 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     }
 
     @Override
-    protected void jumpFromGround() {
+    public void jumpFromGround() {
         double jumpVelocity = 0.36;
         this.setDeltaMovement(this.getDeltaMovement().add(0, jumpVelocity, 0));
         this.hasImpulse = true;
-        ForgeHooks.onLivingJump(this);
-        if (this.level().isClientSide) ErsNetwork.INSTANCE.sendToServer(new VehicleJumpInWaterPacket(this.getId()));
+        CommonHooks.onLivingJump(this);
+        if (this.level().isClientSide) PacketDistributor.sendToServer(new VehicleJumpInWaterPacket(this.getId()));
     }
 
     @Override
     public void registerControllers(ControllerRegistrar controllers) {
-        AnimationController<DentisaurusLongirostrisEntity> main = new AnimationController<>(this, "main", 5, state -> {
-                    RawAnimation builder = RawAnimation.begin();
-                    boolean flag1 = false;
-                    for (int y = 1; y <= 8; y++) {
-                        BlockPos checkPos = new BlockPos(this.blockPosition().below(y));
-                        BlockState blockstate = this.level().getBlockState(checkPos);
-
-                        if (blockstate.isAir()) {
-                            continue;
-                        }
-                        flag1 = isWaterBlock(this.level(), this.blockPosition().below(y));
-                        break;
-                    }
-
-                    if (isFalling() && !flag1) {
-                        builder.thenLoop("animation.fall");
-                    }
-                    if (isInWater() && !onGround()) {
-                        if (isMoving()) {
-                            if (isSprinting()) {
-                                builder.thenLoop("animation.quickly_swimming");
-                            } else if (!isSprinting()
-                                    && (getWaterDepth() <= 3 || this.onGround() || !this.isMature())) {
-                                builder.thenLoop("animation.swim_shallow");
-                            } else {
-                                builder.thenLoop("animation.swim_mid");
-                            }
-                        } else if (!this.getRotDirection().isNone() && isMature()) {
-                            if (this.getRotDirection().isLeft()) {
-                                builder.thenLoop("animation.+w_left");
-                            } else {
-                                builder.thenLoop("animation.-w_right");
-                            }
-                        } else {
-                            if (this.getControllingPassenger() instanceof Player player
-                                    && getRiddenInput(player, new Vec3(0, 0, 0)).y < 0) {
-                                builder.thenLoop("animation.swim_down");
-                            } else if (this.getControllingPassenger() != null
-                                    && this.getControllingPassenger().jumping) {
-                                builder.thenLoop("animation.swim_up");
-                            } else {
-                                builder.thenLoop("animation.idle_shallow");
-                            }
-                        }
-                    } else {
-                        if (isMoving()) {
-                            if (isSprinting()) {
-                                builder.thenLoop("animation.run");
-                            } else {
-                                builder.thenLoop("animation.walk");
-                            }
-                        } else if (!this.getRotDirection().isNone()) {
-                            if (this.getRotDirection().isLeft()) {
-                                builder.thenLoop("animation.+left");
-                            } else {
-                                builder.thenLoop("animation.-right");
-                            }
-                        } else {
-                            if (getCommand() == 1) {
-                                builder.thenLoop("animation.idle_sit");
-                            } else if (mightBeSleeping()) {
-                                if (this.level().getRawBrightness(this.blockPosition(), 0) > 8 && isMature()) {
-                                    builder.thenLoop("animation.sleep-sunlight");
-                                } else {
-                                    builder.thenLoop("animation.sleep");
-                                }
-                            } else if (onGround()) {
-                                builder.thenLoop("animation.idle");
-                            }
-                        }
-                    }
-
-                    return state.setAndContinue(builder);
-                })
+        var main = new AnimationController<DentisaurusLongirostrisEntity>(this, "main", 5,
+                state -> state.setAndContinue(RawAnimation.begin().thenLoop(movementAnimation())))
                 .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
-
-        AnimationController<DentisaurusLongirostrisEntity> attack = new AnimationController<>(
-                        this, "attack", 5, state -> PlayState.STOP)
+        var attack = new AnimationController<DentisaurusLongirostrisEntity>(this, "attack", 5,
+                state -> PlayState.STOP)
                 .triggerableAnim("attack", RawAnimation.begin().thenPlay("animation.attack-idle"))
                 .triggerableAnim("attack2", RawAnimation.begin().thenPlay("animation.attack-idle2"))
                 .triggerableAnim("attack-walk", RawAnimation.begin().thenPlay("animation.attack-walk"))
@@ -698,8 +638,7 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
                 .triggerableAnim("attack-run2", RawAnimation.begin().thenPlay("animation.attack-run2"))
                 .triggerableAnim("attack_swim_shallow", RawAnimation.begin().thenPlay("animation.attack_swim_shallow"))
                 .triggerableAnim("attack_swim_mid", RawAnimation.begin().thenPlay("animation.attack_swim_mid"))
-                .triggerableAnim(
-                        "attack_quickly_swimming", RawAnimation.begin().thenPlay("animation.attack_quickly_swimming"))
+                .triggerableAnim("attack_quickly_swimming", RawAnimation.begin().thenPlay("animation.attack_quickly_swimming"))
                 .triggerableAnim("attack_turn", RawAnimation.begin().thenPlay("animation.attack_turn"))
                 .triggerableAnim("attack_swim_turn", RawAnimation.begin().thenPlay("animation.attack_swim_turn"))
                 .triggerableAnim("attack2-small", RawAnimation.begin().thenPlay("animation.attack2-small"))
@@ -715,17 +654,58 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
                 .triggerableAnim("knockdown_right", RawAnimation.begin().thenPlay("animation.knockdown_right"))
                 .triggerableAnim("jump", RawAnimation.begin().thenPlay("animation.jump"))
                 .triggerableAnim("jump_attack", RawAnimation.begin().thenPlay("animation.jump_attack"))
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
-
-        AnimationController<DentisaurusLongirostrisEntity> extra = new AnimationController<>(
-                        this, "extra", 0, state -> PlayState.STOP)
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>())
+                .setAnimationSpeedHandler(SimpleAnimationSpeedHandler::getMovementSlowdownSpeed);
+        var extra = new AnimationController<DentisaurusLongirostrisEntity>(this, "extra", 0,
+                state -> PlayState.STOP)
                 .triggerableAnim("idle2", RawAnimation.begin().thenPlay("animation.idle2"))
                 .triggerableAnim("idle3", RawAnimation.begin().thenPlay("animation.idle3"))
                 .triggerableAnim("idle_sit2", RawAnimation.begin().thenPlay("animation.idle_sit2"))
                 .triggerableAnim("idle_sit3", RawAnimation.begin().thenPlay("animation.idle_sit3"))
                 .triggerableAnim("idle_sit4", RawAnimation.begin().thenPlay("animation.idle_sit4"));
-
         controllers.add(main, attack, extra);
+    }
+
+    private String movementAnimation() {
+        if (isFalling() && hasAirOrGroundBelow()) return "animation.fall";
+        if (shouldPlaySwimAnimation()) {
+            if (isMoving()) {
+                if (isSprinting()) return "animation.quickly_swimming";
+                return getWaterDepth() <= 3 || onGround() || !isMature()
+                        ? "animation.swim_shallow" : "animation.swim_mid";
+            }
+            if (!getRotDirection().isNone() && isMature()) {
+                return getRotDirection().isLeft() ? "animation.+w_left" : "animation.-w_right";
+            }
+            if (getControllingPassenger() instanceof Player player) {
+                boolean jumping = cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player);
+                boolean rising = jumping && (getSwimState() != 1 || wasEyeInWater);
+                if (!rising && isDiving() && getSwimState() != 1
+                        && getAttackState().getType().canMove()) return "animation.swim_down";
+                if (jumping) return "animation.swim_up";
+            }
+            return "animation.idle_shallow";
+        }
+        ErsAttackType attack = getAttackState().getType();
+        if (attack == AttackType.SWAMP_DRAGON_JUMP_ATTACK || attack == AttackType.SWAMP_DRAGON_AFTER_JUMP_LAND
+                || attack == AttackType.SWAMP_DRAGON_CATCH_FISH_SMALL
+                || attack == AttackType.SWAMP_DRAGON_CATCH_FISH_MIDDLE) return "animation.idle";
+        if (getCommand() == 1) return "animation.idle_sit";
+        if (isMoving()) return isSprinting() ? "animation.run" : "animation.walk";
+        if (!getRotDirection().isNone()) {
+            return getRotDirection().isLeft() ? "animation.+left" : "animation.-right";
+        }
+        if (!mightBeSleeping()) return "animation.idle";
+        return level().getRawBrightness(blockPosition(), 0) > 8 && isMature()
+                ? "animation.sleep-sunlight" : "animation.sleep";
+    }
+
+    private boolean hasAirOrGroundBelow() {
+        for (int y = 1; y <= 8; y++) {
+            BlockPos below = blockPosition().below(y);
+            if (!level().getBlockState(below).isAir()) return !isWaterBlock(level(), below);
+        }
+        return true;
     }
 
     public int getWaterDepth() {
@@ -759,23 +739,12 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
         return depth;
     }
 
-    public void tickStableHead() {
-        float pitch = this.getAnimator().getModelPitch(this.getAnimator().getPartialTick());
-        if (this.isInWater()) {
-            setStableHead(pitch < 20);
-        } else if (this.onGround()) {
-            setStableHead(true);
-        } else if (isFalling()) {
-            setStableHead(false);
-        }
-    }
-
     @Override
-    protected void dropCustomDeathLoot(@NotNull DamageSource pSource, int pLooting, boolean pRecentlyHit) {
+    protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel level, @NotNull DamageSource pSource, boolean pRecentlyHit) {
         if (isSoul()) return;
 
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
-        if (isMature() && random.nextFloat() < 0.15f) {
+        super.dropCustomDeathLoot(level, pSource, pRecentlyHit);
+        if (isMature() && random.nextFloat() < 0.5f) {
             ItemStack stack = new ItemStack(ErsItems.SWAMP_DRAGON_EGG.get());
             this.spawnAtLocation(stack);
         }
@@ -794,15 +763,14 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     @Override
     public void openCustomInventoryScreen(@NotNull Player player) {
         if (!isClientSide() && !isSoul()) {
-            NetworkHooks.openScreen(
-                    (ServerPlayer) player,
-                    new DentisaurusLongirostrisMenuProvider(this),
+            ((ServerPlayer) player).openMenu(new DentisaurusLongirostrisMenuProvider(this),
                     buf -> buf.writeInt(this.getId()));
         }
     }
 
     @Override
     public void startAttack(ErsAttackType type) {
+        if (isCatchingFish() && type != getAttackState().getType()) cancelFishing();
         super.startAttack(type);
         if (type != AttackType.SWAMP_DRAGON_CATCH_FISH_SMALL
                 && type != AttackType.SWAMP_DRAGON_CATCH_FISH_MIDDLE
@@ -810,12 +778,12 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(FROM_BUCKET, false);
-        entityData.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
-        entityData.define(FILLED_FISH, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FROM_BUCKET, false);
+        builder.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+        builder.define(FILLED_FISH, 0);
     }
 
     @Override
@@ -834,40 +802,51 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     }
 
     @Override
-    public void updateMount() {
-        this.getEntityData()
-                .set(NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
-        getAnimatableInstanceCache()
-                .getManagerForId(getId())
-                .getAnimationControllers()
-                .get("extra")
-                .stop();
+    protected boolean isCombatAction() {
+        return !isCatchingFish() && super.isCombatAction();
+    }
 
-        stopTriggeredAnimation("attack", "catch_fish-small");
-        stopTriggeredAnimation("attack", "catch_fish-middle");
-        if (this.getAttackState().isEmpty()) {
-            stopTriggeredAnimation("attack", "knockdown_left");
-            stopTriggeredAnimation("attack", "knockdown_right");
-        }
-        if (this.getAttackState().getType() == AttackType.SWAMP_DRAGON_CATCH_FISH_SMALL
-                || this.getAttackState().getType() == AttackType.SWAMP_DRAGON_CATCH_FISH_MIDDLE) {
-            this.getAttackState().isSyncInstance = true;
-            this.setAttackState(new MobAttack(AttackType.EMPTY, this));
-        }
+    public boolean isCatchingFish() {
+        var type = getAttackState().getType();
+        return type == AttackType.SWAMP_DRAGON_CATCH_FISH_SMALL || type == AttackType.SWAMP_DRAGON_CATCH_FISH_MIDDLE;
+    }
 
-        if (horizontalCollision || onGround()) {
-            stopTriggeredAnimation("attack", "jump");
+    public void cancelFishing() {
+        if (!isCatchingFish()) return;
+        MobAttack attack = getAttackState();
+        stopTriggeredAnim("attack", attack.getType().getAnimName());
+        // The catch executor spawns a temporary fish in the mouth before the feeding frame.
+        if (!isClientSide() && attack.triggered && attack.judgementTarget != null && attack.judgementTarget.isAlive()) {
+            attack.judgementTarget.discard();
         }
+        attack.isSyncInstance = true;
+        setAttackState(new MobAttack(AttackType.EMPTY, this));
     }
 
     @Override
-    public boolean canBreatheUnderwater() {
-        return true;
+    public void updateMount() {
+        this.getEntityData()
+                .set(NEXT_CHANGE_TIME, this.tickCount + RandomSource.create().nextIntBetweenInclusive(200, 400));
+        if (!isClientSide()) nextAdultIdleAnimation = tickCount + random.nextIntBetweenInclusive(200, 400);
+        stopExtraAnimation();
+
+        cancelFishing();
+        if (this.getAttackState().isEmpty()) {
+            stopTriggeredAnim("attack", "knockdown_left");
+            stopTriggeredAnim("attack", "knockdown_right");
+        }
+
+        if (horizontalCollision || onGround()) {
+            stopTriggeredAnim("attack", "jump");
+        }
     }
 
     @Override
     public boolean causeFallDamage(float pFallDistance, float pMultiplier, @NotNull DamageSource pSource) {
-        return false;
+        if (pFallDistance < 15) {
+            return false;
+        }
+        return super.causeFallDamage(pFallDistance, pMultiplier, pSource);
     }
 
     @Override
@@ -896,6 +875,11 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
         return super.isSaddleable() && isMature();
     }
 
+    @Override
+    public boolean shouldDeflectProjectile(double incomingDamage) {
+        return incomingDamage < 10.0;
+    }
+
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MOVEMENT_SPEED, BASE_MOVE_SPEED)
@@ -904,7 +888,7 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1)
                 .add(Attributes.ATTACK_DAMAGE, BASE_ATTACK_DAMAGE * 0.7)
                 .add(Attributes.ARMOR, 12)
-                .add(ForgeMod.SWIM_SPEED.get(), 10);
+                .add(NeoForgeMod.SWIM_SPEED, 10);
     }
 
     @Override
@@ -937,7 +921,7 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
 
     @Override
     public void saveToBucketTag(ItemStack pStack) {
-        this.addAdditionalSaveData(pStack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, pStack, this::addAdditionalSaveData);
     }
 
     @Override
@@ -958,11 +942,12 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
-        if (isInWater() && !(this.moveControl instanceof AquaticMoveControl)) {
-            switchNavigator(false);
-        } else if (!isInWater() && this.moveControl instanceof AquaticMoveControl) {
-            switchNavigator(true);
+        if (isInWater() != (moveControl instanceof AquaticMoveControl)) {
+            navigation.stop();
+            switchNavigator(!isInWater());
+            DentisaurusBrain.resumePursuit(this);
         }
+        DentisaurusBrain.tick((ServerLevel) level(), this);
         breakBlock();
     }
 
@@ -987,6 +972,9 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
     }
 
     @Override
+    public void onAboveBubbleCol(boolean downwards) {}
+
+    @Override
     public void onInsideBubbleColumn(boolean pDownwards) {}
 
     @Override
@@ -1003,12 +991,8 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @org.jetbrains.annotations.Nullable SpawnGroupData pSpawnData,
-            @org.jetbrains.annotations.Nullable CompoundTag pDataTag) {
+            @org.jetbrains.annotations.Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
 
             return pSpawnData;
         } else {
@@ -1035,11 +1019,7 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
             this.setAgeInDays(this.random.nextIntBetweenInclusive(15, 50));
             updateAgeFromServer();
             this.setHealth(this.getMaxHealth());
-            if (isMature()) {
-                if (this.random.nextFloat() < 0.15f) {
-                    TickHelper.tickLater(level(), 20, this::placeNest);
-                }
-            }
+            NestBlock.tryScheduleNest(this, pReason, ErsBlocks.SWAMP_DRAGON_NEST.get(), 0);
 
             if (this.random.nextFloat() < 0.01f) {
                 var customNameList = new String[] {
@@ -1059,7 +1039,7 @@ public class DentisaurusLongirostrisEntity extends ErsTamableVehicle<Dentisaurus
                 this.setCustomName(Component.literal(customNameList[this.random.nextInt(customNameList.length)]));
             }
 
-            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         }
     }
 

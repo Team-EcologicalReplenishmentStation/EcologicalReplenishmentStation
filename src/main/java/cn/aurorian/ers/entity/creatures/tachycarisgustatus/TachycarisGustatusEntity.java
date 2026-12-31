@@ -29,11 +29,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class TachycarisGustatusEntity extends WaterAnimal
@@ -54,10 +54,10 @@ public class TachycarisGustatusEntity extends WaterAnimal
             SynchedEntityData.defineId(TachycarisGustatusEntity.class, EntityDataSerializers.BOOLEAN);
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(KNOCKDOWN, 40);
-        entityData.define(FROM_BUCKET, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(KNOCKDOWN, 40);
+        builder.define(FROM_BUCKET, false);
     }
 
     public int getKnockdown() {
@@ -138,11 +138,6 @@ public class TachycarisGustatusEntity extends WaterAnimal
     @Override
     protected @NotNull BodyRotationControl createBodyControl() {
         return new GeneralBodyControl(this, 20);
-    }
-
-    @Override
-    public @NotNull MobType getMobType() {
-        return MobType.ARTHROPOD;
     }
 
     public GeneralAnimator<TachycarisGustatusEntity> getAnimator() {

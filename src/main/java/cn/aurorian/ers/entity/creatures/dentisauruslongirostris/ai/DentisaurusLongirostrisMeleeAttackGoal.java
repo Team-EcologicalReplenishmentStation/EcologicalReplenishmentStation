@@ -20,30 +20,18 @@ public class DentisaurusLongirostrisMeleeAttackGoal extends MeleeAttackGoal {
 
     @Override
     public boolean canUse() {
-        return super.canUse() && entity.getControllingPassenger() == null;
+        return !entity.isCatchingFish() && super.canUse() && entity.getControllingPassenger() == null;
     }
 
     @Override
     public boolean canContinueToUse() {
-        return super.canContinueToUse() && entity.getControllingPassenger() == null;
+        return !entity.isCatchingFish() && super.canContinueToUse() && entity.getControllingPassenger() == null;
     }
 
     @Override
     public void start() {
         super.start();
         this.entity.setSprinting(true);
-        this.entity
-                .getAnimatableInstanceCache()
-                .getManagerForId(this.entity.getId())
-                .stopTriggeredAnimation("catch_fish-small");
-        this.entity
-                .getAnimatableInstanceCache()
-                .getManagerForId(this.entity.getId())
-                .stopTriggeredAnimation("catch_fish-middle");
-        if (this.entity.getAttackState().getType() == AttackType.SWAMP_DRAGON_CATCH_FISH_SMALL
-                || this.entity.getAttackState().getType() == AttackType.SWAMP_DRAGON_CATCH_FISH_MIDDLE) {
-            this.entity.startAttack(AttackType.EMPTY);
-        }
     }
 
     @Override
@@ -54,8 +42,9 @@ public class DentisaurusLongirostrisMeleeAttackGoal extends MeleeAttackGoal {
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy, double pDistToEnemySqr) {
-        double d0 = this.getAttackReachSqr(pEnemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy) {
+        double pDistToEnemySqr = this.mob.distanceToSqr(pEnemy);
+        double d0 = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + pEnemy.getBbWidth();
         if (pDistToEnemySqr <= d0 && isTimeToAttack() && entity.getAttackState().isEmpty()) {
             this.resetAttackCooldown();
             if (entity.isAlliedTo(pEnemy)) {
@@ -83,7 +72,6 @@ public class DentisaurusLongirostrisMeleeAttackGoal extends MeleeAttackGoal {
             }
 
             this.entity.swing(InteractionHand.MAIN_HAND);
-            this.entity.doHurtTarget(pEnemy);
 
             this.entity.setBloody(true);
         }

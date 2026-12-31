@@ -28,6 +28,7 @@ public class CristatodromeusBrachypterusHiddenLayer extends GeoRenderLayer<Crist
             float partialTick,
             int packedLight,
             int packedOverlay) {
+
         float scale = entity.isSaddled() ? 1.0F : 0.0F;
         bakedModel.getBone("Saddle").ifPresent(bone -> {
             bone.setScaleX(scale);
@@ -67,6 +68,7 @@ public class CristatodromeusBrachypterusHiddenLayer extends GeoRenderLayer<Crist
             float partialTick,
             int packedLight,
             int packedOverlay) {
+        if (!animatable.isMature()) return;
 
         RenderType saddleRenderType = RenderType.armorCutoutNoCull(getTextureResource(animatable));
         this.getRenderer()
@@ -80,10 +82,7 @@ public class CristatodromeusBrachypterusHiddenLayer extends GeoRenderLayer<Crist
                         partialTick,
                         packedLight,
                         OverlayTexture.NO_OVERLAY,
-                        1.0F,
-                        1.0F,
-                        1.0F,
-                        1.0F);
+                        0xFFFFFFFF);
     }
 
     @Override

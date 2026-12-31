@@ -1,5 +1,7 @@
 package cn.aurorian.ers.entity;
 
+import cn.aurorian.ers.api.hitbox.AttackHit;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -36,6 +38,20 @@ public class MobAttack {
 
     /** 攻击判定目标 */
     public LivingEntity judgementTarget;
+    private AttackHit judgementHit;
+
+    public void setJudgementHit(AttackHit hit) {
+        judgementTarget = hit.target();
+        judgementHit = hit;
+    }
+
+    public boolean hurtJudgementTarget(DamageSource source, float amount) {
+        if (judgementTarget == null) return false;
+        if (judgementHit != null && judgementHit.target() == judgementTarget && !judgementHit.hitbox().isRemoved()) {
+            return judgementHit.hurt(source, amount);
+        }
+        return judgementTarget.hurt(source, amount);
+    }
 
     /** 转向攻击的移动方向 */
     public Vec3 turningAttackDirection = Vec3.ZERO;

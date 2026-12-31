@@ -11,7 +11,7 @@ public abstract class MixinEntityTiger {
     @Redirect(
             method = "tick",
             at = @At(value = "INVOKE", target = "Lcom/github/alexthe666/alexsmobs/entity/EntityTiger;setHolding(Z)V"))
-    private void onTigerHold(EntityTiger instance, boolean running) {
-        instance.setHolding(!(instance.getTarget() instanceof ErsTamableVehicle<?>));
+    private void onTigerHold(EntityTiger instance, boolean holding) {
+        instance.setHolding(holding && !(instance.getTarget() instanceof ErsTamableVehicle<?>));
     }
 }

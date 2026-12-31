@@ -4,8 +4,10 @@ import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.init.ErsMobEffects;
 import cn.aurorian.ers.init.ErsTagKeys;
+import cn.aurorian.oasis.Oasis;
 import cn.aurorian.oasis.init.OasisItems;
-import java.util.function.Consumer;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.advancements.critereon.EffectsChangedTrigger;
 import net.minecraft.advancements.critereon.MobEffectsPredicate;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,18 +18,17 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraftforge.common.crafting.ConditionalRecipe;
-import net.minecraftforge.common.crafting.conditions.ModLoadedCondition;
+import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
 import org.jetbrains.annotations.NotNull;
 
 public class ErsRecipeProvider extends RecipeProvider {
 
-    public ErsRecipeProvider(PackOutput output) {
-        super(output);
+    public ErsRecipeProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registries) {
+        super(output, registries);
     }
 
     @Override
-    protected void buildRecipes(@NotNull Consumer<FinishedRecipe> pWriter) {
+    protected void buildRecipes(@NotNull RecipeOutput pWriter) {
         ShapelessRecipeBuilder.shapeless(RecipeCategory.TOOLS, ErsItems.SWAMP_DRAGON_SADDLE.get())
                 .requires(Items.SADDLE)
                 .requires(Items.FISHING_ROD)
@@ -55,6 +56,12 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .unlockedBy("in_inventory", has(Items.SADDLE))
                 .save(pWriter);
 
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.TOOLS, ErsItems.DUX_SADDLE.get())
+                .requires(Items.SADDLE)
+                .requires(Items.SPYGLASS)
+                .unlockedBy("in_inventory", has(Items.SADDLE))
+                .save(pWriter);
+
         ShapelessRecipeBuilder.shapeless(RecipeCategory.TOOLS, ErsItems.CRISTATODROMEUS_BRACHYPTERUS_SADDLE.get())
                 .requires(Items.SADDLE)
                 .requires(Items.CARROT)
@@ -67,7 +74,7 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .save(pWriter, "ers:green_dye_from_clover");
 
         ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, ErsItems.DRIED_FISH.get())
-                .requires(ErsItems.COOKED_FISH_FILLET.get(), 9)
+                .requires(ErsItems.COOKED_FISH_FILLET.get(), 4)
                 .unlockedBy("has_cooked_fish_fillet", has(ErsItems.COOKED_FISH_FILLET.get()))
                 .save(pWriter);
 
@@ -90,11 +97,9 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ErsItems.BULLY_STICK.get())
-                .pattern("IBI")
+                .pattern("DDD")
                 .pattern("CCC")
-                .pattern("D D")
-                .define('I', Items.LEATHER)
-                .define('B', Items.RABBIT_HIDE)
+                .pattern("DDD")
                 .define('C', Items.BONE_BLOCK)
                 .define('D', Items.LEAD)
                 .unlockedBy("has_bone_block", has(Items.BONE_BLOCK))
@@ -110,10 +115,9 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ErsItems.RIDING_GUIDE.get())
-                .pattern("ACA")
-                .pattern("ABA")
-                .pattern("AAA")
-                .define('A', Items.EXPERIENCE_BOTTLE)
+                .pattern(" C ")
+                .pattern(" B ")
+                .pattern("   ")
                 .define('B', Items.WRITABLE_BOOK)
                 .define('C', Items.SADDLE)
                 .unlockedBy("has_saddle", has(Items.SADDLE))
@@ -147,6 +151,10 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .requires(ErsItems.SUCHOMIMUS.get())
                 .unlockedBy("has_suchomimus", has(ErsItems.SUCHOMIMUS.get()))
                 .save(pWriter, "ers:fish_fillet_from_suchomimus");
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, ErsItems.FISH_FILLET.get(), 12)
+                .requires(ErsItems.PLANIDENS.get())
+                .unlockedBy("has_planidens", has(ErsItems.PLANIDENS.get()))
+                .save(pWriter, "ers:fish_fillet_from_planidens");
         ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, ErsItems.FISH_FILLET.get(), 3)
                 .requires(ErsItems.SARCOPETERUS.get())
                 .unlockedBy("has_sarcopterus", has(ErsItems.SARCOPETERUS.get()))
@@ -161,35 +169,33 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .save(pWriter, "ers:fish_fillet_from_labium");
 
         ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, ErsItems.FISH_FEED.get())
-                .requires(ErsItems.FISH_FILLET.get(), 9)
+                .requires(ErsItems.FISH_FILLET.get(), 4)
                 .unlockedBy("ers:has_fish_fillet", has(ErsItems.FISH_FILLET.get()))
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.FOOD, ErsItems.MEAT_FEED.get())
-                .pattern("ABA")
-                .pattern("BBB")
-                .pattern("ABA")
+                .pattern("AB ")
+                .pattern("BA ")
+                .pattern("   ")
                 .define('A', Items.BONE)
                 .define('B', ErsTagKeys.MEAT)
                 .unlockedBy("ers:has_meat", has(ErsTagKeys.MEAT))
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.FOOD, ErsItems.FRUIT_FEED.get())
-                .pattern("ABA")
-                .pattern("BCB")
-                .pattern("ABA")
+                .pattern("CA ")
+                .pattern("AC ")
+                .pattern("   ")
                 .define('A', Items.SWEET_BERRIES)
-                .define('B', Items.GLOW_BERRIES)
                 .define('C', Items.MELON_SLICE)
                 .unlockedBy("ers:has_glow_berries", has(Items.GLOW_BERRIES))
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.FOOD, ErsItems.WORM_FEED.get())
-                .pattern("AAA")
-                .pattern("ABA")
-                .pattern("AAA")
+                .pattern("AA ")
+                .pattern("AA ")
+                .pattern("   ")
                 .define('A', Items.SPIDER_EYE)
-                .define('B', Items.HANGING_ROOTS)
                 .unlockedBy("ers:has_spider_eye", has(Items.SPIDER_EYE))
                 .save(pWriter);
 
@@ -201,22 +207,20 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.FOOD, ErsItems.VEGETABLE_FEED.get())
-                .pattern("ABA")
-                .pattern("BCB")
-                .pattern("ABA")
+                .pattern("CA ")
+                .pattern("AA ")
+                .pattern("   ")
                 .define('A', Items.CARROT)
-                .define('B', Items.BEETROOT)
                 .define('C', Items.PUMPKIN)
                 .unlockedBy("ers:has_pumpkin", has(Items.PUMPKIN))
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ErsItems.SOUL_CUBE.get())
-                .pattern("ABA")
-                .pattern("CDC")
-                .pattern("ACA")
+                .pattern(" B ")
+                .pattern(" D ")
+                .pattern(" A ")
                 .define('A', Items.NETHERITE_INGOT)
                 .define('B', Items.TOTEM_OF_UNDYING)
-                .define('C', Items.GOLD_INGOT)
                 .define('D', Items.SOUL_SAND)
                 .unlockedBy("has_totem", has(Items.TOTEM_OF_UNDYING))
                 .save(pWriter);
@@ -231,9 +235,9 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ErsItems.DRAGON_CLAW_HARPOON.get())
-                .pattern(" AA")
-                .pattern("CBA")
-                .pattern("DC ")
+                .pattern(" DA")
+                .pattern(" BD")
+                .pattern("C  ")
                 .define('A', ErsItems.SWAMP_DRAGON_CLAW.get())
                 .define('B', Items.TRIDENT)
                 .define('C', Items.COPPER_INGOT)
@@ -250,7 +254,7 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .unlockedBy(
                         "bleeding",
                         EffectsChangedTrigger.TriggerInstance.hasEffects(
-                                MobEffectsPredicate.effects().and(ErsMobEffects.BLEEDING.get())))
+                                MobEffectsPredicate.Builder.effects().and(ErsMobEffects.BLEEDING)))
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ErsItems.ARTIFICIAL_NEST.get())
@@ -270,7 +274,25 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .define('A', Items.GOLD_INGOT)
                 .define('B', Items.GOAT_HORN)
                 .unlockedBy("has_horn", has(Items.GOAT_HORN))
-                .save(pWriter);
+                .save(pWriter, EcologicalReplenishmentStation.prefix("gilded_horn_from_goat_horn"));
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ErsItems.GILDED_HORN.get())
+                .pattern("AAB")
+                .pattern("BB ")
+                .pattern("   ")
+                .define('A', Items.GOLD_INGOT)
+                .define('B', ErsItems.DRAGON_BONE.get())
+                .unlockedBy("has_oasis_dragon_bone", has(ErsItems.DRAGON_BONE.get()))
+                .save(pWriter, EcologicalReplenishmentStation.prefix("gilded_horn_from_dragon_bone"));
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ErsItems.GILDED_HORN.get())
+                .pattern("AAB")
+                .pattern("BB ")
+                .pattern("   ")
+                .define('A', Items.GOLD_INGOT)
+                .define('B', OasisItems.BONE.get())
+                .unlockedBy("has_oasis_bone", has(OasisItems.BONE.get()))
+                .save(pWriter, Oasis.prefix("gilded_horn_from_oasis_bone"));
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ErsItems.DRAGON_BONE_FLUTE.get())
                 .pattern(" BA")
@@ -282,14 +304,11 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .save(pWriter);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ErsItems.SOUL_FLUTE.get())
-                .pattern("EBC")
-                .pattern("BAB")
-                .pattern("CBD")
+                .pattern("CCC")
+                .pattern("CAC")
+                .pattern("CCC")
                 .define('A', ErsItems.DRAGON_BONE_FLUTE.get())
-                .define('B', Items.END_CRYSTAL)
                 .define('C', Items.ECHO_SHARD)
-                .define('D', Items.AMETHYST_SHARD)
-                .define('E', Items.TOTEM_OF_UNDYING)
                 .unlockedBy("has_flute", has(ErsItems.DRAGON_BONE_FLUTE.get()))
                 .save(pWriter);
 
@@ -307,12 +326,17 @@ public class ErsRecipeProvider extends RecipeProvider {
         buildFoodProcessRecipes(pWriter, ErsItems.ACICULABULAR.get(), ErsItems.COOKED_ACICULABULAR.get(), 0.35f);
         buildFoodProcessRecipes(pWriter, ErsItems.LABIUM.get(), ErsItems.COOKED_LABIUM.get(), 0.2f);
         buildFoodProcessRecipes(
-                pWriter, ErsItems.BENTHOSUCHUS_PLANIDENS.get(), ErsItems.COOKED_BENTHOSUCHUS_PLANIDENS.get(), 0.2f);
+                pWriter, ErsItems.PLANIDENS.get(), ErsItems.COOKED_PLANIDENS.get(), 0.2f);
         buildFoodProcessRecipes(
-                pWriter, ErsItems.PLESIOCHELYS_LONGICOLLIS.get(), ErsItems.COOKED_PLESIOCHELYS_LONGICOLLIS.get(), 0.2f);
+                pWriter, ErsItems.LONGICOLLIS.get(), ErsItems.COOKED_LONGICOLLIS.get(), 0.2f);
         buildFoodProcessRecipes(
                 pWriter, ErsItems.DINOSAURIFORMIS_MEAT.get(), ErsItems.COOKED_DINOSAURIFORMIS_MEAT.get(), 0.35f);
         buildFoodProcessRecipes(pWriter, ErsItems.ANTIQUUS_MEAT.get(), ErsItems.COOKED_ANTIQUE_MEAT.get(), 0.35f);
+        buildFoodProcessRecipes(pWriter, ErsItems.REMIPES_SICARIUS.get(), ErsItems.COOKED_REMIPES_SICARIUS.get(), 0.2F);
+        buildFoodProcessRecipes(
+                pWriter, ErsItems.BRACHYPTERUS_MEAT.get(), ErsItems.COOKED_BRACHYPTERUS_MEAT.get(), 0.35f);
+        buildFoodProcessRecipes(
+                pWriter, ErsItems.PTEROCHIRUS_DUX_MEAT.get(), ErsItems.COOKED_PTEROCHIRUS_DUX_MEAT.get(), 0.35f);
 
         // Compat
         ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, ErsItems.FISH_FILLET.get(), 1)
@@ -340,6 +364,14 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_leather", has(OasisItems.LEATHER.get()))
                 .save(pWriter);
 
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, OasisItems.CRISTOCORNUS_SADDLE.get())
+                .pattern("   ")
+                .pattern("B B")
+                .pattern(" B ")
+                .define('B', OasisItems.LEATHER.get())
+                .unlockedBy("has_leather", has(OasisItems.LEATHER.get()))
+                .save(pWriter);
+
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, OasisItems.EMPTY_MILK_BOTTLE.get())
                 .pattern("LLL")
                 .pattern("G G")
@@ -354,34 +386,39 @@ public class ErsRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_oasis_bone", has(OasisItems.BONE.get()))
                 .save(pWriter);
 
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, Items.BONE_MEAL, 8)
+                .requires(OasisItems.BONE.get(), 1)
+                .unlockedBy("has_oasis_bone", has(OasisItems.BONE.get()))
+                .save(pWriter, "oasis:bone_meal_from_oasis_bone");
+
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, Items.LEATHER)
+                .requires(OasisItems.LEATHER.get())
+                .unlockedBy("has_oasis_leather", has(OasisItems.LEATHER.get()))
+                .save(pWriter, "oasis:leather_from_oasis_leather");
+
         buildFoodProcessRecipes(pWriter, OasisItems.KIDNEY.get(), OasisItems.COOKED_KIDNEY.get(), 0.6f);
         buildFoodProcessRecipes(pWriter, OasisItems.LUNG.get(), OasisItems.COOKED_LUNG.get(), 0.6f);
         buildFoodProcessRecipes(pWriter, OasisItems.ANNULATUM.get(), OasisItems.COOKED_ANNULATUM.get(), 0.2f);
     }
 
-    public ConditionalRecipe.Builder buildCompatRecipe(ShapelessRecipeBuilder recipe, String path, String modId) {
-        return ConditionalRecipe.builder()
-                .addCondition(new ModLoadedCondition(modId))
-                .addRecipe(consumer -> recipe.save(consumer, EcologicalReplenishmentStation.prefix(path)));
+    public void buildCompatRecipe(RecipeOutput output, ShapelessRecipeBuilder recipe, String path, String modId) {
+        recipe.save(output.withConditions(new ModLoadedCondition(modId)), EcologicalReplenishmentStation.prefix(path));
     }
 
     public void buildFishFilletRecipe(
-            @NotNull Consumer<FinishedRecipe> pWriter, ResourceLocation resourceLocation, int count) {
-        buildCompatRecipe(
+            @NotNull RecipeOutput pWriter, ResourceLocation resourceLocation, int count) {
+        buildCompatRecipe(pWriter,
                         ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, ErsItems.FISH_FILLET.get(), count)
                                 .requires(BuiltInRegistries.ITEM.get(resourceLocation))
                                 .unlockedBy(
                                         getHasName(BuiltInRegistries.ITEM.get(resourceLocation)),
                                         has(BuiltInRegistries.ITEM.get(resourceLocation))),
                         "fish_fillet_from_" + resourceLocation.getPath(),
-                        resourceLocation.getNamespace())
-                .build(
-                        pWriter,
-                        EcologicalReplenishmentStation.prefix("fish_fillet_from_" + resourceLocation.getPath()));
+                        resourceLocation.getNamespace());
     }
 
     private static void buildFoodProcessRecipes(
-            Consumer<FinishedRecipe> recipeOutput, Item input, Item output, float xp) {
+            RecipeOutput recipeOutput, Item input, Item output, float xp) {
         SimpleCookingRecipeBuilder.smelting(Ingredient.of(input), RecipeCategory.FOOD, output, xp, 200)
                 .unlockedBy(getHasName(input), has(input))
                 .save(recipeOutput, EcologicalReplenishmentStation.prefix(getItemName(output) + "_smelting"));

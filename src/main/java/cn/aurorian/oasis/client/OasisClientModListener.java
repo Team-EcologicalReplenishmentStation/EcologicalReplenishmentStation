@@ -5,31 +5,39 @@ import cn.aurorian.ers.client.render.entity.ErsRenderer;
 import cn.aurorian.oasis.client.model.DurovelaSpecimenModel;
 import cn.aurorian.oasis.client.model.PygopodusAnnulatumModel;
 import cn.aurorian.oasis.client.render.ImperiovenatorRegiusRender;
+import cn.aurorian.oasis.client.render.PterocursorXianluoRender;
 import cn.aurorian.oasis.client.render.TubunasusClyderotundaRender;
 import cn.aurorian.oasis.client.render.TubunasusDurovelaRender;
+import cn.aurorian.oasis.client.render.UngulaCristocornusRender;
 import cn.aurorian.oasis.entity.imperiovenatorregius.inventory.ImperiovenatorRegiusScreen;
 import cn.aurorian.oasis.entity.tubunasusclyderotunda.inventory.TubunasusClyderotundaScreen;
 import cn.aurorian.oasis.entity.tubunasusdurovela.inventory.TubunasusDurovelaScreen;
+import cn.aurorian.oasis.entity.ungulacristocornus.inventory.UngulaCristocornusScreen;
 import cn.aurorian.oasis.init.OasisBlockEntities;
 import cn.aurorian.oasis.init.OasisContainers;
 import cn.aurorian.oasis.init.OasisEntities;
-import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
-@Mod.EventBusSubscriber(
+@EventBusSubscriber(
         modid = EcologicalReplenishmentStation.MODID,
-        bus = Mod.EventBusSubscriber.Bus.MOD,
         value = Dist.CLIENT)
 public class OasisClientModListener {
     @SubscribeEvent
     public static void registerRenderers(final EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(OasisEntities.CAERULEUS.get(), context ->
+                new software.bernie.geckolib.renderer.GeoEntityRenderer<>(context,
+                        new cn.aurorian.oasis.client.model.CaeruleusModel()));
+        event.registerEntityRenderer(OasisEntities.PTEROCURSOR_XIANLUO.get(), PterocursorXianluoRender::new);
+        event.registerEntityRenderer(OasisEntities.KUIYUS_ICHTHYOIDES.get(), context ->
+                new ErsRenderer<>(context, new cn.aurorian.oasis.client.model.KuiyusIchthyoidesModel(), 45));
         event.registerEntityRenderer(OasisEntities.TUBUNASUS_DUROVELA.get(), TubunasusDurovelaRender::new);
         event.registerEntityRenderer(OasisEntities.TUBUNASUS_CLYDEROTUNDA.get(), TubunasusClyderotundaRender::new);
         event.registerEntityRenderer(
@@ -37,6 +45,7 @@ public class OasisClientModListener {
                 (EntityRendererProvider.Context context) ->
                         new ErsRenderer<>(context, new PygopodusAnnulatumModel(), 0));
         event.registerEntityRenderer(OasisEntities.IMPERIOVENATOR_REGIUS.get(), ImperiovenatorRegiusRender::new);
+        event.registerEntityRenderer(OasisEntities.UNGULA_CRISTOCORNUS.get(), UngulaCristocornusRender::new);
 
         event.registerBlockEntityRenderer(
                 OasisBlockEntities.DUROVELA_SPECIMEN_BLOCK_ENTITY.get(),
@@ -44,12 +53,10 @@ public class OasisClientModListener {
     }
 
     @SubscribeEvent
-    public static void registerRenderers(final FMLClientSetupEvent event) {
-        event.enqueueWork(
-                () -> MenuScreens.register(OasisContainers.DUROVELA_CONTAINER.get(), TubunasusDurovelaScreen::new));
-        event.enqueueWork(() ->
-                MenuScreens.register(OasisContainers.CLYDEROTUNDA_CONTAINER.get(), TubunasusClyderotundaScreen::new));
-        event.enqueueWork(
-                () -> MenuScreens.register(OasisContainers.REGIUS_CONTAINER.get(), ImperiovenatorRegiusScreen::new));
+    public static void registerScreens(final RegisterMenuScreensEvent event) {
+        event.register(OasisContainers.DUROVELA_CONTAINER.get(), TubunasusDurovelaScreen::new);
+        event.register(OasisContainers.CLYDEROTUNDA_CONTAINER.get(), TubunasusClyderotundaScreen::new);
+        event.register(OasisContainers.REGIUS_CONTAINER.get(), ImperiovenatorRegiusScreen::new);
+        event.register(OasisContainers.UNGULA_CRISTOCORNUS_CONTAINER.get(), UngulaCristocornusScreen::new);
     }
 }

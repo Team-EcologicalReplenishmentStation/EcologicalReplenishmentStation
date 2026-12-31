@@ -1,5 +1,7 @@
 package cn.aurorian.oasis.entity.imperiovenatorregius;
 
+import cn.aurorian.ers.entity.Breedable;
+import cn.aurorian.ers.entity.Feedable;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
 import cn.aurorian.ers.entity.*;
 import cn.aurorian.ers.entity.ai.ErsTamableLookAtPlayerGoal;
@@ -7,10 +9,12 @@ import cn.aurorian.ers.entity.ai.goal.ErsTamableHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtByTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.ErsTamableOwnerHurtTargetGoal;
 import cn.aurorian.ers.entity.ai.goal.MobFollowOwnerGoal;
+import cn.aurorian.ers.entity.ai.goal.MobWaterAvoidingRandomStrollGoal;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
 import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
 import cn.aurorian.ers.init.ErsItems;
+import cn.aurorian.ers.util.SimpleAnimationSpeedHandler;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
 import cn.aurorian.oasis.Oasis;
 import cn.aurorian.oasis.client.animator.ImperiovenatorRegiusAnimator;
@@ -19,6 +23,7 @@ import cn.aurorian.oasis.entity.imperiovenatorregius.ai.ImperiovenatorRegiusAtta
 import cn.aurorian.oasis.entity.imperiovenatorregius.inventory.ImperiovenatorRegiusMenuProvider;
 import cn.aurorian.oasis.entity.pygopodusannulatum.PygopodusAnnulatumEntity;
 import cn.aurorian.oasis.entity.tubunasusclyderotunda.TubunasusClyderotundaEntity;
+import cn.aurorian.oasis.entity.ungulacristocornus.UngulaCristocornusEntity;
 import cn.aurorian.oasis.init.OasisEntities;
 import cn.aurorian.oasis.init.OasisItems;
 import cn.aurorian.oasis.init.OasisSounds;
@@ -31,6 +36,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -46,52 +52,47 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
-import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<ImperiovenatorRegiusEntity>
         implements ContainerListener,
                 HasCustomInventoryScreen,
                 VariantHolder<ImperiovenatorRegiusEntity.Variant>,
-                HasGender {
+                HasGender, Feedable, Breedable {
     public ImperiovenatorRegiusEntity(EntityType<? extends TamableAnimal> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
         switchNavigator(true);
         animator = new ImperiovenatorRegiusAnimator(this);
-        this.setMaxUpStep(2f);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(2f);
         this.createInventory();
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
         this.SWIM_COST = 0.12f;
         this.SPRINT_COST = 0.06f;
         this.RECOVER = 0.25f;
         this.RECOVER_WHEN_WALK = true;
-
-        this.doAgeTick = false;
-        this.doHunger = false;
     }
 
     protected void switchNavigator(boolean onLand) {
         if (onLand) {
-            moveControl = new LimitedMoveControl(this);
+            moveControl = new LimitedMoveControl(this, true);
             navigation = new MMGroundPathNavigation(this, level());
         } else {
             moveControl = new AquaticMoveControl(this, 1).applyGravity(false);
@@ -126,16 +127,16 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
             SynchedEntityData.defineId(ImperiovenatorRegiusEntity.class, EntityDataSerializers.INT);
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
-        entityData.define(SAIL, true);
-        entityData.define(SCALE, 1.0f);
-        entityData.define(GENDER, true);
-        entityData.define(ROAR_TIME, 0);
-        entityData.define(HANGING, false);
-        entityData.define(SATISFIED_TIME, 0);
-        entityData.define(TAMING_PROGRESS, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+        builder.define(SAIL, true);
+        builder.define(SCALE, 1.0f);
+        builder.define(GENDER, true);
+        builder.define(ROAR_TIME, 0);
+        builder.define(HANGING, false);
+        builder.define(SATISFIED_TIME, 0);
+        builder.define(TAMING_PROGRESS, 0);
     }
 
     public boolean isSailUp() {
@@ -204,7 +205,7 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.8)
                 .add(Attributes.ATTACK_DAMAGE, 15)
                 .add(Attributes.ARMOR, 2)
-                .add(ForgeMod.SWIM_SPEED.get(), 3);
+                .add(NeoForgeMod.SWIM_SPEED, 3);
     }
 
     @Override
@@ -222,14 +223,17 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
                 .get("extra")
                 .stop();
         if (this.getAttackState().isEmpty()) {
-            stopTriggeredAnimation("attack", "knockdown_left");
-            stopTriggeredAnimation("attack", "knockdown_right");
+            stopTriggeredAnim("attack", "knockdown_left");
+            stopTriggeredAnim("attack", "knockdown_right");
         }
     }
 
     @Override
     public boolean causeFallDamage(float pFallDistance, float pMultiplier, @NotNull DamageSource pSource) {
-        return false;
+        if (pFallDistance < 15) {
+            return false;
+        }
+        return super.causeFallDamage(pFallDistance, pMultiplier, pSource);
     }
 
     @Override
@@ -242,7 +246,7 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
 
     @Override
     public int getMaxSpawnClusterSize() {
-        return 1;
+        return 3;
     }
 
     @Override
@@ -330,46 +334,51 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
             if (isOrderedToSit()) setTarget(null);
         }
 
-        if (!level().isClientSide) {
-            if (!this.isTame()) {
-                if (!isBaby()) {
-                    if (player.getMainHandItem().is(OasisItems.TUBUNASUS_MEAT.get())) {
-                        setTarget(null);
-                        setSastisfiedTime(60);
-                        player.getMainHandItem().shrink(1);
-                    } else if (isFood(player.getMainHandItem()) && getSatisfiedTime() > 0) {
-                        setInLove(player);
-                        player.getMainHandItem().shrink(1);
-                    }
-                } else {
-                    if (player.getMainHandItem().is(OasisItems.CUDMILK.get()) && getSatisfiedTime() <= 0) {
-                        setSastisfiedTime(60);
-                        setTamingProgress(getTamingProgress() + 1);
-                        player.getMainHandItem().shrink(1);
-                        player.addItem(new ItemStack(OasisItems.EMPTY_MILK_BOTTLE.get()));
-                    }
-
-                    if (getTamingProgress() >= 5) {
-                        this.tame(player);
-                        this.level().broadcastEntityEvent(this, (byte) 7);
-                    }
-                }
-            } else if (this.isTame() && isFood(player.getMainHandItem())) {
-                this.feed(5);
-                this.heal(5);
-                player.getMainHandItem().shrink(1);
-            }
+        if (pHand == InteractionHand.MAIN_HAND && tryFeed(player, pHand)) {
+            return InteractionResult.sidedSuccess(level().isClientSide);
         }
-
+        if (isFood(player.getItemInHand(pHand))) return InteractionResult.PASS;
         return super.mobInteract(player, pHand);
+    }
+
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        if (isTame()) return isFood(stack);
+        if (isBaby()) return stack.is(OasisItems.CUDMILK.get()) && getSatisfiedTime() <= 0;
+        return stack.is(OasisItems.TUBUNASUS_MEAT.get()) || (isFood(stack) && getSatisfiedTime() > 0);
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (isTame()) {
+            feed(5);
+            heal(5);
+        } else if (isBaby()) {
+            setSastisfiedTime(60);
+            setTamingProgress(getTamingProgress() + 1);
+            if (getTamingProgress() >= 5) {
+                tame(player);
+                level().broadcastEntityEvent(this, (byte) 7);
+            }
+        } else if (stack.is(OasisItems.TUBUNASUS_MEAT.get())) {
+            setTarget(null);
+            setSastisfiedTime(60);
+        } else {
+            setInLove(player);
+        }
+    }
+
+    @Override
+    public ItemStack feedRemainder(ItemStack stack) {
+        return stack.is(OasisItems.CUDMILK.get()) ? new ItemStack(OasisItems.EMPTY_MILK_BOTTLE.get()) : ItemStack.EMPTY;
     }
 
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(1, new ImperiovenatorRegiusAttackGoal(this, 2, false));
-        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.2D, 7.0F, 4.0F, 64F, false));
+        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.2D, 7.0F, 4.0F, 64F, false, true));
         goalSelector.addGoal(3, new OasisBreedGoal(this, 1.0D));
-        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 1.2) {
+        goalSelector.addGoal(5, new MobWaterAvoidingRandomStrollGoal(this, 1.2, true) {
             @Override
             public boolean canUse() {
                 if (!((ImperiovenatorRegiusEntity) this.mob)
@@ -400,6 +409,8 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
                 });
         targetSelector.addGoal(
                 4, new NearestAttackableTargetGoal<>(this, PygopodusAnnulatumEntity.class, 100, true, false, null));
+        targetSelector.addGoal(
+                4, new NearestAttackableTargetGoal<>(this, UngulaCristocornusEntity.class, 100, true, false, null));
     }
 
     @Override
@@ -414,16 +425,16 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
                         }
                     } else if (isFalling() && !onGround()) {
                         builder.thenLoop("animation.fall");
-                    } else if (isInWater() && !onGround() && getFluidTypeHeight(ForgeMod.WATER_TYPE.get()) > 2f) {
-                        if (isMoving() && isSprinting()) {
+                    } else if (shouldPlaySwimAnimation()) {
+                        if (!isBaby() && isMoving() && isSprinting()) {
                             builder.thenLoop("animation.quickly_swim");
-                        } else if (isMoving() && !isSprinting()) {
-                            builder.thenLoop("animation.swim");
                         } else {
-                            builder.thenLoop("animation.swim_idle");
+                            builder.thenLoop("animation.swim");
                         }
                     } else {
-                        if (isMoving() && isSprinting()) {
+                        if (getCommand() == 1) {
+                            builder.thenLoop("animation.idle_sit");
+                        } else if (isMoving() && isSprinting()) {
                             builder.thenLoop("animation.run");
                         } else if (isMoving()) {
                             builder.thenLoop("animation.walk");
@@ -434,17 +445,14 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
                                 builder.thenLoop("animation.+right");
                             }
                         } else {
-                            if (getCommand() == 1) {
-                                builder.thenLoop("animation.idle_sit");
-                            } else {
-                                builder.thenLoop("animation.idle");
-                            }
+                            builder.thenLoop(isInWater() ? "animation.swim" : "animation.idle");
                         }
                     }
 
                     return state.setAndContinue(builder);
                 })
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>(Oasis.MODID));
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>(Oasis.MODID))
+                .setAnimationSpeedHandler(SimpleAnimationSpeedHandler::getMovementSlowdownSpeed);
 
         AnimationController<ImperiovenatorRegiusEntity> extra = new AnimationController<>(
                         this, "extra", 10, state -> PlayState.STOP)
@@ -505,29 +513,24 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
 
     @Override
     protected @NotNull Vec3 getRiddenInput(@NotNull Player player, @NotNull Vec3 pTravelVector) {
-        if (this.rideSpeed != 0 || player.jumping) {
+        if (this.rideSpeed != 0 || cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player)) {
             updateMount();
             if (getCommand() == 1) this.setCommand(0);
         }
         if (this.isInFluidType() && !this.onGround()) {
             float y = 0;
 
-            if (player.jumping && getSwimState() == 2) {
+            if (cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player) && getSwimState() == 2) {
                 y = 0.4f;
                 if (!wasEyeInWater) setSwimState(1);
             }
 
-            if (rideSpeed != 0 && getSwimState() == 1) {
-                if (this.horizontalCollision) {
-                    y = 0.6f;
-                }
-            }
-
             return new Vec3(0, y, this.rideSpeed);
         } else {
-            if (onGround() && player.jumping && getAttackState().isEmpty()) {
+            if (onGround() && cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player) && getAttackState().isEmpty()) {
                 startAttack(AttackType.REGIUS_JUMP);
                 this.hasImpulse = true;
+                CommonHooks.onLivingJump(this);
                 this.setDeltaMovement(this.getDeltaMovement().scale(2.2).add(0, 1.2, 0));
             }
             return new Vec3(0, 0, this.rideSpeed);
@@ -572,38 +575,19 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
     }
 
     @Override
-    public void containerChanged(@NotNull Container container) {
-        boolean healthBoost = false;
-        boolean armorBoost = false;
-        for (int i = 1; i <= 3; i++) {
-            ItemStack itemStack = this.inventory.getItem(i);
-            if (!itemStack.isEmpty()) {
-                if (itemStack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
-                    healthBoost = true;
-                }
-                if (itemStack.is(Items.SHIELD)) {
-                    armorBoost = true;
-                }
-            }
-        }
+    protected float getBaseHealthValue() {
+        return 175;
+    }
 
-        if (healthBoost) {
-            this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(175 + 20);
-        }
-
-        if (armorBoost) {
-            this.getAttribute(Attributes.ARMOR).setBaseValue(10);
-        } else {
-            this.getAttribute(Attributes.ARMOR).setBaseValue(6);
-        }
+    @Override
+    protected float getBaseArmorValue() {
+        return 6;
     }
 
     @Override
     public void openCustomInventoryScreen(@NotNull Player player) {
         if (!level().isClientSide() && !isSoul()) {
-            NetworkHooks.openScreen(
-                    (ServerPlayer) player,
-                    new ImperiovenatorRegiusMenuProvider(this),
+            ((ServerPlayer) player).openMenu(new ImperiovenatorRegiusMenuProvider(this),
                     buf -> buf.writeInt(this.getId()));
         }
     }
@@ -710,8 +694,8 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
 
         if (isInWater()) {
             if (onGround()) {
-                this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(4f);
-            } else this.getAttribute(ForgeMod.SWIM_SPEED.get()).setBaseValue(3f);
+                this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(4f);
+            } else this.getAttribute(NeoForgeMod.SWIM_SPEED).setBaseValue(3f);
         }
     }
 
@@ -720,16 +704,19 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
             return pSpawnData;
         } else {
             RandomSource $$6 = pLevel.getRandom();
-            if (pSpawnData == null) {
+            boolean naturalSpawn = pReason == MobSpawnType.NATURAL || pReason == MobSpawnType.CHUNK_GENERATION;
+            if (naturalSpawn && pSpawnData == null) {
+                pSpawnData = new ErsGroupData<>(false,
+                        Util.getRandom(Variant.values(), $$6),
+                        Util.getRandom(Variant.values(), $$6),
+                        Util.getRandom(Variant.values(), $$6),
+                        Util.getRandom(Variant.values(), $$6));
+            } else if (pSpawnData == null) {
                 pSpawnData = new ErsGroupData<>(
                         1f,
                         Util.getRandom(Variant.values(), $$6),
@@ -740,7 +727,14 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
 
             this.setVariant(((ErsGroupData<Variant>) pSpawnData).getVariant($$6));
 
-            if (this.random.nextFloat() <= 0.5f) this.setGender(false);
+            if (naturalSpawn) {
+                // AgeableMob increments the shared count in super.finalizeSpawn below.
+                int memberIndex = ((ErsGroupData<?>) pSpawnData).getGroupSize();
+                this.setGender(memberIndex == 0);
+                if (memberIndex == 2) this.setAge(-24000);
+            } else if (this.random.nextFloat() <= 0.5f) {
+                this.setGender(false);
+            }
 
             if (getGender()) this.setScale(Mth.randomBetween(this.random, 1f, 1.1f));
             else this.setScale(Mth.randomBetween(this.random, 0.9f, 1f));
@@ -751,7 +745,7 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
                 this.setHealth(this.getMaxHealth());
             }
 
-            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         }
     }
 
@@ -776,7 +770,7 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
     }
 
     @Override
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose pPose) {
+    public @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pPose) {
         float scale = getScale();
         if (isBaby()) scale *= 0.4f;
         return this.getType().getDimensions().scale(scale);
@@ -802,9 +796,10 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
         setVariantId(pVariant.getId());
     }
 
-    private static final UUID SPEED_MODIFIER_SPRINTING_UUID = UUID.fromString("662A6B8D-DA3E-4C1C-8813-96EA6097278D");
+    private static final ResourceLocation SPEED_MODIFIER_SPRINTING_ID =
+            ResourceLocation.fromNamespaceAndPath("oasis", "sprinting_speed_boost");
     private static final AttributeModifier SPEED_MODIFIER_SPRINTING = new AttributeModifier(
-            SPEED_MODIFIER_SPRINTING_UUID, "Sprinting speed boost", 0.40D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+            SPEED_MODIFIER_SPRINTING_ID, 0.40D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
     @Override
     public void setSprinting(boolean pSprinting) {
@@ -815,7 +810,7 @@ public class ImperiovenatorRegiusEntity extends ErsTamableVehicle<Imperiovenator
 
         this.setSharedFlag(3, pSprinting);
         AttributeInstance attributeinstance = this.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (attributeinstance.getModifier(SPEED_MODIFIER_SPRINTING_UUID) != null) {
+        if (attributeinstance.getModifier(SPEED_MODIFIER_SPRINTING_ID) != null) {
             attributeinstance.removeModifier(SPEED_MODIFIER_SPRINTING);
         }
 

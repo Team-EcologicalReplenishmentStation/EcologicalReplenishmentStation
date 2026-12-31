@@ -44,8 +44,9 @@ public class ImperiovenatorRegiusAttackGoal extends MeleeAttackGoal {
     }
 
     @Override
-    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy, double pDistToEnemySqr) {
-        double d0 = this.getAttackReachSqr(pEnemy);
+    protected void checkAndPerformAttack(@NotNull LivingEntity pEnemy) {
+        double pDistToEnemySqr = this.mob.distanceToSqr(pEnemy);
+        double d0 = (this.mob.getBbWidth() * 2.0F) * (this.mob.getBbWidth() * 2.0F) + pEnemy.getBbWidth();
 
         if (pDistToEnemySqr <= d0 && isTimeToAttack() && entity.getAttackState().isEmpty()) {
             entity.setSprinting(false);
@@ -61,8 +62,6 @@ public class ImperiovenatorRegiusAttackGoal extends MeleeAttackGoal {
 
             TickHelper.tickLater(this.mob.level(), 14, () -> {
                 this.mob.swing(InteractionHand.MAIN_HAND);
-                this.mob.doHurtTarget(pEnemy);
-                this.entity.setBloody(true);
             });
         }
 

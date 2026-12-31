@@ -1,13 +1,19 @@
 package cn.aurorian.ers.packet;
 
 import cn.aurorian.ers.entity.ErsTamableVehicle;
-import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.network.NetworkEvent;
 
-public class VehicleDivePacket {
+public class VehicleDivePacket implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
+    public static final Type<VehicleDivePacket> TYPE = new Type<>(cn.aurorian.ers.EcologicalReplenishmentStation.prefix("vehicle_dive_packet"));
+    public static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, VehicleDivePacket> STREAM_CODEC =
+            net.minecraft.network.codec.StreamCodec.ofMember(VehicleDivePacket::encode, VehicleDivePacket::decode);
+
+    @Override
+    public Type<? extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> type() {
+        return TYPE;
+    }
     private final boolean diving;
     private final int entityId;
 
@@ -30,10 +36,10 @@ public class VehicleDivePacket {
         return new VehicleDivePacket(buf.readInt(), buf.readBoolean());
     }
 
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isServer()) {
-                ServerPlayer player = ctx.get().getSender();
+    public void handle(net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer) {
+                ServerPlayer player = (ServerPlayer) ctx.player();
                 if (player != null) {
                     Entity entity = player.level().getEntity(entityId);
                     if (entity instanceof ErsTamableVehicle<?> tamable) {
@@ -41,7 +47,7 @@ public class VehicleDivePacket {
                         if (diving) tamable.setSwimState(2);
                     }
                 }
-                ctx.get().setPacketHandled(true);
+
             }
         });
     }

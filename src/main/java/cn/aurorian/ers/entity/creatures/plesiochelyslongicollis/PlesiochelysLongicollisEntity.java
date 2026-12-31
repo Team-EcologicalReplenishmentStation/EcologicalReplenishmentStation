@@ -1,7 +1,8 @@
 package cn.aurorian.ers.entity.creatures.plesiochelyslongicollis;
 
+import cn.aurorian.ers.entity.Feedable;
 import cn.aurorian.ers.client.animator.GeneralAnimator;
-import cn.aurorian.ers.client.animator.PlesiochelysLongicollisAnimator;
+import cn.aurorian.ers.client.animator.instance.PlesiochelysLongicollisAnimator;
 import cn.aurorian.ers.entity.ErsTamable;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
@@ -9,7 +10,8 @@ import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
 import cn.aurorian.ers.init.ErsItems;
 import cn.aurorian.ers.init.ErsMobEffects;
-import cn.aurorian.ers.item.ErsMobLargeBucket;
+import cn.aurorian.ers.init.ErsSounds;
+import cn.aurorian.ers.entity.ai.goal.ErsHurtByTargetGoal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -30,7 +32,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -42,7 +43,6 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.RandomSwimmingGoal;
 import net.minecraft.world.entity.ai.goal.SitWhenOrderedToGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -50,20 +50,21 @@ import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.entity.animal.Bucketable;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 
-public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongicollisEntity> implements Bucketable {
+public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongicollisEntity> implements Bucketable, Feedable {
     private static final EntityDataAccessor<Boolean> FROM_BUCKET =
             SynchedEntityData.defineId(PlesiochelysLongicollisEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> BASKING =
@@ -93,18 +94,16 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
 
     public PlesiochelysLongicollisEntity(EntityType<? extends TamableAnimal> entityType, Level level) {
         super(entityType, level);
-        this.doAgeTick = false;
-        this.doHunger = false;
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
-        this.setMaxUpStep(1.0F);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1.0F);
         switchNavigator(false);
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(FROM_BUCKET, false);
-        this.entityData.define(BASKING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FROM_BUCKET, false);
+        builder.define(BASKING, false);
     }
 
     @Override
@@ -125,13 +124,13 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
         this.goalSelector.addGoal(2, new FindWaterAwayFromPlayerGoal(this, 10.0F, 1D));
         this.goalSelector.addGoal(3, new FishTemptGoal(this, 0.8D));
         this.goalSelector.addGoal(4, new FindLandGoal(this, 0.9D));
-        this.goalSelector.addGoal(5, new FollowOwnerGoal(this, 1.0D, 8.0F, 3.0F, true));
+        this.goalSelector.addGoal(5, new FollowOwnerGoal(this, 1.0D, 8.0F, 3.0F));
         this.goalSelector.addGoal(6, new RandomSwimmingGoal(this, 0.8D, 80));
         this.goalSelector.addGoal(7, new RandomStrollGoal(this, 0.8D, 80));
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new OwnerHurtTargetGoal(this));
-        this.targetSelector.addGoal(3, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(3, new ErsHurtByTargetGoal(this));
     }
 
     @Override
@@ -230,7 +229,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
     }
 
     private boolean hasUntamedNearbyPlayer() {
-        return !isTame() && level().getNearestPlayer(this, 8.0D) != null;
+        return !isTame() && getNearestNonSpectatorPlayer(this, 8.0D) != null;
     }
 
     private boolean hasBaskingLight() {
@@ -263,7 +262,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
         persistentData.put(COMFORT_SOURCE_TAG, sources);
         int amplifier = Math.min(sources.getAllKeys().size(), MAX_COMFORT_AMPLIFIER + 1) - 1;
         tamable.addEffect(
-                new MobEffectInstance(ErsMobEffects.COMFORT.get(), COMFORT_DURATION, amplifier, false, false, true));
+                new MobEffectInstance(ErsMobEffects.COMFORT, COMFORT_DURATION, amplifier, false, false, true));
     }
 
     private void startBasking() {
@@ -299,45 +298,48 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
     @Override
     public @NotNull InteractionResult mobInteract(@NotNull Player player, @NotNull InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (stack.getItem() == ErsItems.LARGE_WATER_BUCKET.get()) {
-            return ErsMobLargeBucket.bucketMobPickup(player, hand, this).orElse(InteractionResult.PASS);
+        if (stack.is(Items.WATER_BUCKET)) {
+            return Bucketable.bucketMobPickup(player, hand, this).orElse(InteractionResult.PASS);
         }
 
-        if (isFood(stack)) {
+        if (tryFeed(player, hand)) return InteractionResult.sidedSuccess(level().isClientSide);
+        InteractionResult result = super.mobInteract(player, hand);
+        if (!result.consumesAction() && this.isTame() && this.isOwnedBy(player)) {
             if (!level().isClientSide) {
-                if (!player.getAbilities().instabuild) {
-                    stack.shrink(1);
-                }
-                if (isTame()) {
-                    heal(4.0F);
-                    feed(3);
-                } else if (random.nextInt(3) == 0) {
-                    tame(player);
-                    setOrderedToSit(true);
-                    navigation.stop();
-                    level().broadcastEntityEvent(this, (byte) 7);
-                } else {
-                    level().broadcastEntityEvent(this, (byte) 6);
-                }
+                this.setOrderedToSit(!this.isOrderedToSit());
+                this.setJumping(false);
+                this.navigation.stop();
+                this.setTarget(null);
+                // Standing up must also end a sunbathing pose.
+                this.stopBasking();
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        return result;
+    }
 
-        return super.mobInteract(player, hand);
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isFood(stack);
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (isTame()) {
+            heal(4.0F);
+            feed(3);
+        } else if (random.nextInt(3) == 0) {
+            tame(player);
+            setOrderedToSit(true);
+            navigation.stop();
+            level().broadcastEntityEvent(this, (byte) 7);
+        } else {
+            level().broadcastEntityEvent(this, (byte) 6);
+        }
     }
 
     public boolean isFood(ItemStack stack) {
         return stack.is(ItemTags.FISHES) || stack.is(ErsItems.FISH_FEED.get());
-    }
-
-    @Override
-    public boolean canBreatheUnderwater() {
-        return true;
-    }
-
-    @Override
-    public @NotNull MobType getMobType() {
-        return MobType.WATER;
     }
 
     @Override
@@ -357,11 +359,16 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
 
     @Override
     protected @NotNull BodyRotationControl createBodyControl() {
-        return new GeneralBodyControl(this, 7);
+        return new GeneralBodyControl(this, 5);
     }
 
     @Override
     protected void playStepSound(@NotNull BlockPos pos, @NotNull BlockState state) {}
+
+    @Override
+    protected @Nullable SoundEvent getAmbientSound() {
+        return ErsSounds.LONGICOLLIS_AMBIENT.get();
+    }
 
     @Override
     protected @NotNull SoundEvent getSwimSound() {
@@ -385,17 +392,17 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
         AnimationController<PlesiochelysLongicollisEntity> main = new AnimationController<>(this, "main", 5, state -> {
             RawAnimation animation = RawAnimation.begin();
             boolean moving = state.isMoving() || isMovingForAnimation();
-            if (isBasking()) {
+            if (isInSittingPose() || isBasking()) {
                 animation.thenLoop("animation.idle_sit");
             } else if (isInWater()) {
                 if (moving) {
                     animation.thenLoop(isSprinting() ? "animation.quickly_swim" : "animation.swim");
                 } else {
-                    animation.thenLoop("animation.idle");
+                    animation.thenLoop("animation.idle_swim");
                 }
-            } else if (isTurningRight()) {
+            } else if (!state.isMoving() && isTurningRight()) {
                 animation.thenLoop("animation.turn_right");
-            } else if (isTurningLeft()) {
+            } else if (!state.isMoving() && isTurningLeft()) {
                 animation.thenLoop("animation.turn_left");
             } else if (moving) {
                 animation.thenLoop("animation.walk");
@@ -413,7 +420,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
                 .add(Attributes.ARMOR, 6.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.12D)
                 .add(Attributes.FOLLOW_RANGE, 20.0D)
-                .add(ForgeMod.SWIM_SPEED.get(), 3D);
+                .add(NeoForgeMod.SWIM_SPEED, 4D);
     }
 
     @Override
@@ -433,7 +440,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
 
     @Override
     public void saveToBucketTag(@NotNull ItemStack stack) {
-        addAdditionalSaveData(stack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, stack, this::addAdditionalSaveData);
     }
 
     @Override
@@ -443,7 +450,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
 
     @Override
     public @NotNull ItemStack getBucketItemStack() {
-        return new ItemStack(ErsItems.PLESIOCHELYS_LONGICOLLIS_LARGE_BUCKET.get());
+        return new ItemStack(ErsItems.PLESIOCHELYS_LONGICOLLIS_BUCKET.get());
     }
 
     @Override
@@ -499,9 +506,20 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
                 .filter(pos -> mob.level().getFluidState(pos).is(FluidTags.WATER)
                         && mob.level()
                                 .getBlockState(pos.above())
-                                .isPathfindable(mob.level(), pos.above(), PathComputationType.WATER))
+                                .isPathfindable(PathComputationType.WATER))
                 .min(Comparator.comparingDouble(pos -> pos.distSqr(origin)))
                 .map(BlockPos::immutable)
+                .orElse(null);
+    }
+
+    private static @Nullable Player getNearestNonSpectatorPlayer(PathfinderMob mob, double radius) {
+        double radiusSqr = radius * radius;
+        return mob
+                .level()
+                .getEntitiesOfClass(Player.class, mob.getBoundingBox().inflate(radius), player -> !player.isSpectator())
+                .stream()
+                .filter(player -> mob.distanceToSqr(player) <= radiusSqr)
+                .min(Comparator.comparingDouble(mob::distanceToSqr))
                 .orElse(null);
     }
 
@@ -515,7 +533,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
                 .filter(pos -> mob.level().getFluidState(pos).is(FluidTags.WATER)
                         && mob.level()
                                 .getBlockState(pos.above())
-                                .isPathfindable(mob.level(), pos.above(), PathComputationType.WATER)
+                                .isPathfindable(PathComputationType.WATER)
                         && player.distanceToSqr(Vec3.atCenterOf(pos)) > currentDistance)
                 .max(Comparator.comparingDouble(pos -> player.distanceToSqr(Vec3.atCenterOf(pos))))
                 .map(BlockPos::immutable)
@@ -582,7 +600,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
             if (mob.isTame()) {
                 return false;
             }
-            player = mob.level().getNearestPlayer(mob, radius);
+            player = getNearestNonSpectatorPlayer(mob, radius);
             if (player == null || isStillTemptingPlayer(player)) {
                 return false;
             }
@@ -594,6 +612,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
         public boolean canContinueToUse() {
             return player != null
                     && player.isAlive()
+                    && !player.isSpectator()
                     && !mob.isTame()
                     && !isStillTemptingPlayer(player)
                     && mob.distanceToSqr(player) < radius * radius
@@ -649,7 +668,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
             if (mob.isTame()) {
                 return false;
             }
-            player = mob.level().getNearestPlayer(mob, 10.0D);
+            player = getNearestNonSpectatorPlayer(mob, 10.0D);
             return player != null && isStillTemptingPlayer(player);
         }
 
@@ -657,6 +676,7 @@ public class PlesiochelysLongicollisEntity extends ErsTamable<PlesiochelysLongic
         public boolean canContinueToUse() {
             return player != null
                     && player.isAlive()
+                    && !player.isSpectator()
                     && !mob.isTame()
                     && mob.distanceToSqr(player) < 100.0D
                     && isStillTemptingPlayer(player);

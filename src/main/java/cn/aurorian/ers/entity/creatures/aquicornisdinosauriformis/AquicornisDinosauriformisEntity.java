@@ -1,27 +1,27 @@
 package cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis;
 
-import cn.aurorian.ers.client.animator.AquicornisDinosauriformisAnimator;
+import cn.aurorian.ers.entity.Feedable;
+import net.neoforged.neoforge.network.PacketDistributor;
+
 import cn.aurorian.ers.client.animator.GeneralAnimator;
+import cn.aurorian.ers.client.animator.instance.AquicornisDinosauriformisAnimator;
 import cn.aurorian.ers.entity.*;
-import cn.aurorian.ers.entity.ai.ErsTamableLookAtPlayerGoal;
-import cn.aurorian.ers.entity.ai.ErsTamableVehicleRandomSwimGoal;
 import cn.aurorian.ers.entity.ai.goal.*;
 import cn.aurorian.ers.entity.ai.movecontrol.AquaticMoveControl;
 import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
 import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
-import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.ai.AquicornisDinosauriformisEatBerryGoal;
-import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.ai.AquicornisDinosauriformisForageGoal;
-import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.ai.AquicornisDinosauriformisMeleeAttackGoal;
+import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.ai.AquicornisBrain;
 import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.inventory.AquicornisDinosauriformisMenuProvider;
+import cn.aurorian.ers.block.NestBlock;
 import cn.aurorian.ers.init.ErsBlocks;
 import cn.aurorian.ers.init.ErsItems;
-import cn.aurorian.ers.init.ErsNetwork;
 import cn.aurorian.ers.item.ErsMobLargeBucket;
 import cn.aurorian.ers.packet.VehicleJumpInWaterPacket;
 import cn.aurorian.ers.util.ErsUtils;
+import cn.aurorian.ers.util.SimpleAnimationSpeedHandler;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
-import cn.aurorian.ers.util.TickHelper;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.Dynamic;
 import java.util.UUID;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
@@ -31,6 +31,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -45,6 +46,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
@@ -58,24 +60,23 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Math;
-import software.bernie.geckolib.core.animation.AnimatableManager.ControllerRegistrar;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<AquicornisDinosauriformisEntity>
         implements ContainerListener,
                 HasCustomInventoryScreen,
                 Bucketable,
-                VariantHolder<AquicornisDinosauriformisEntity.Variant> {
+                VariantHolder<AquicornisDinosauriformisEntity.Variant>, Feedable {
     private final GeneralAnimator<AquicornisDinosauriformisEntity> animator;
 
     private static final float BASE_MOVE_SPEED = 0.22f;
@@ -101,17 +102,14 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
     public static final EntityDataAccessor<Integer> TAMING_PROGRESS =
             SynchedEntityData.defineId(AquicornisDinosauriformisEntity.class, EntityDataSerializers.INT);
 
-    private static final EntityDataAccessor<Integer> LAST_DIG_TIME =
-            SynchedEntityData.defineId(AquicornisDinosauriformisEntity.class, EntityDataSerializers.INT);
-
     public AquicornisDinosauriformisEntity(
             EntityType<? extends AquicornisDinosauriformisEntity> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
         animator = new AquicornisDinosauriformisAnimator(this);
         this.createInventory();
         switchNavigator(true);
-        this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
-        this.setMaxUpStep(1f);
+        this.setPathfindingMalus(PathType.WATER, 0.0F);
+        this.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1f);
         this.SWIM_COST = 0.1f;
         this.SPRINT_COST = 0.1f;
         this.RECOVER = 0.25f;
@@ -152,14 +150,24 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
     }
 
     @Override
+    protected Brain.Provider<AquicornisDinosauriformisEntity> brainProvider() {
+        return AquicornisBrain.provider();
+    }
+
+    @Override
+    protected Brain<AquicornisDinosauriformisEntity> makeBrain(Dynamic<?> data) {
+        return AquicornisBrain.create(this, data);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Brain<AquicornisDinosauriformisEntity> getBrain() {
+        return (Brain<AquicornisDinosauriformisEntity>) super.getBrain();
+    }
+
+    @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1, new AquicornisDinosauriformisMeleeAttackGoal(this, 1, false));
-        goalSelector.addGoal(2, new MobFollowOwnerGoal(this, 2.2D, 7.0F, 4.0F, 64F, false));
-        goalSelector.addGoal(3, new AquicornisDinosauriformisForageGoal(this));
-        goalSelector.addGoal(4, new AquicornisDinosauriformisEatBerryGoal(this));
-        goalSelector.addGoal(5, new ErsTamableVehicleRandomSwimGoal(this, 1));
-        goalSelector.addGoal(5, new MobWanderGoal(this, 1.2));
-        goalSelector.addGoal(6, new ErsTamableLookAtPlayerGoal(this, Player.class, 6.0F));
+        registerHighGroundRetreat();
         targetSelector.addGoal(1, new ErsTamableHurtByTargetGoal(this));
         targetSelector.addGoal(2, new ErsTamableOwnerHurtByTargetGoal(this));
         targetSelector.addGoal(3, new ErsTamableOwnerHurtTargetGoal(this));
@@ -240,14 +248,14 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
     protected void tickAutoFeed() {
         if (this.getInventory() == null) return;
         if (!this.getInventory().getItem(2).isEmpty()) {
-            this.getInventory().getItem(2).shrink(1);
+            this.getInventory().removeItem(2, 1);
             this.feed(10);
             this.heal(10);
         }
     }
 
     public void updateAgeFromServer() {
-        if (getAgeInDays() >= 20 && !this.isMature()) {
+        if (getAgeInDays() >= 10 && !this.isMature()) {
             this.setMature(true);
             getAnimatableInstanceCache()
                     .getManagerForId(getId())
@@ -276,14 +284,16 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
     @Override
     protected float calculateScale() {
         int age = getAgeInDays();
-        if (this.isMature()) {
-            age -= 20;
+        if (!this.isMature()) {
+            age *= 2;
+        } else {
+            age -= 10;
         }
         return ErsUtils.calculateRenderSize(age);
     }
 
     @Override
-    public @NotNull EntityDimensions getDimensions(@NotNull Pose pPose) {
+    public @NotNull EntityDimensions getDefaultDimensions(@NotNull Pose pPose) {
         int age = getAgeInDays();
         float scale;
         if (this.isMature()) {
@@ -362,47 +372,43 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
             player.displayClientMessage(Component.translatable("ers.command." + commandText), true);
         }
 
-        if (!isClientSide() && pHand == InteractionHand.MAIN_HAND) {
-            if (!this.isTame()) {
-                if (!isInLove()) {
-                    if (isFood(player.getMainHandItem())) {
-                        setInLove(player);
-                        entityData.set(NEXT_WANTED, Mth.randomBetweenInclusive(random, 0, 4));
-                        entityData.set(TAMING_PROGRESS, entityData.get(TAMING_PROGRESS) + 1);
-                        player.getMainHandItem().shrink(1);
-                        if (entityData.get(TAMING_PROGRESS).intValue() >= 12
-                                && !ForgeEventFactory.onAnimalTame(this, player)) {
-                            this.tame(player);
-                            this.level().broadcastEntityEvent(this, (byte) 7);
-                        }
-                    } else {
-                        player.displayClientMessage(
-                                Component.translatable(
-                                        "ers.taming.dinosauriformis.tip",
-                                        getWantedFood().getDisplayName()),
-                                true);
-                    }
-                } else {
-                    player.displayClientMessage(Component.translatable("ers.taming.dinosauriformis.wait"), true);
-                }
-            } else if (this.isTame() && foodPredicate.test(player.getMainHandItem())) {
-                this.feed(10);
-                this.heal(10);
-                player.getMainHandItem().shrink(1);
-
-                if (isFood(player.getMainHandItem())) {
-                    setInLove(player);
-                    entityData.set(NEXT_WANTED, Mth.randomBetweenInclusive(random, 0, 4));
-                } else {
-                    player.displayClientMessage(
-                            Component.translatable(
-                                    "ers.taming.dinosauriformis.tip",
-                                    getWantedFood().getDisplayName()),
-                            true);
-                }
+        if (pHand == InteractionHand.MAIN_HAND) {
+            if (tryFeed(player, pHand)) return InteractionResult.sidedSuccess(level().isClientSide);
+            if (!isClientSide() && !isTame()) {
+                player.displayClientMessage(isInLove() ? Component.translatable("ers.taming.dinosauriformis.wait")
+                        : Component.translatable("ers.taming.dinosauriformis.tip", getWantedFood().getDisplayName()), true);
             }
         }
+        if (isFood(player.getItemInHand(pHand))) return InteractionResult.PASS;
         return super.mobInteract(player, pHand);
+    }
+
+    @Override
+    public boolean canFeed(Player player, ItemStack stack) {
+        return isTame() ? foodPredicate.test(stack) : !isInLove() && isFood(stack);
+    }
+
+    @Override
+    public void onFeed(Player player, ItemStack stack) {
+        if (isTame()) {
+            feed(10);
+            heal(10);
+            if (!isFood(stack)) {
+                player.displayClientMessage(Component.translatable(
+                        "ers.taming.dinosauriformis.tip", getWantedFood().getDisplayName()), true);
+                return;
+            }
+        }
+        setInLove(player);
+        entityData.set(NEXT_WANTED, Mth.randomBetweenInclusive(random, 0, 4));
+        if (!isTame()) {
+            entityData.set(TAMING_PROGRESS, entityData.get(TAMING_PROGRESS) + 1);
+            if ((entityData.get(TAMING_PROGRESS) >= 3 || getAgeInDays() < 1)
+                    && !EventHooks.onAnimalTame(this, player)) {
+                tame(player);
+                level().broadcastEntityEvent(this, (byte) 7);
+            }
+        }
     }
 
     private void generateFeces() {
@@ -442,42 +448,25 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
         //        }
     }
 
-    private void placeNest() {
-        if (this.level().isClientSide) return;
-        BlockState state = ErsBlocks.DINOSAURIFORMIS_NEST.get().defaultBlockState();
-        BlockPos pos = this.blockPosition();
-        Level level = this.level();
-
-        if (level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).isSolidRender(level, pos.below())) {
-            level.setBlock(pos, state, 3);
-        }
-    }
-
     @Override
     protected @NotNull Vec3 getRiddenInput(@NotNull Player player, @NotNull Vec3 pTravelVector) {
-        if (this.rideSpeed != 0 || player.jumping) {
+        if (this.rideSpeed != 0 || cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player)) {
             updateMount();
             if (getCommand() == 1) this.setCommand(0);
         }
         if (this.isInFluidType()) {
             float y = 0;
-            if (player.jumping && (getSwimState() != 1 || wasEyeInWater)) {
+            if (cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player) && (getSwimState() != 1 || wasEyeInWater)) {
                 y = 0.45f;
                 if (!wasEyeInWater && getSwimState() != 3) setSwimState(1);
             } else if (isDiving() && getSwimState() != 1) {
                 y = -0.4f;
             }
 
-            if (rideSpeed > 0.1 && getSwimState() == 1) {
-                if (this.horizontalCollision && !onGround()) {
-                    y = 0.8f;
-                }
-            }
-
             if (!getAttackState().getType().canMove()) y = 0;
             return new Vec3(0, y, this.rideSpeed);
         } else {
-            if (onGround() && player.jumping && getAttackState().isEmpty()) {
+            if (onGround() && cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(player) && getAttackState().isEmpty()) {
                 startAttack(AttackType.DINOSAURIFORMIS_JUMP);
                 this.setDeltaMovement(this.getDeltaMovement().scale(2).add(0, 0.6, 0));
             }
@@ -506,7 +495,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
                         (float) this.getAttribute(Attributes.MOVEMENT_SPEED).getValue();
                 this.rideSpeed = Mth.approach(
                         this.rideSpeed,
-                        isSprinting() ? baseSpeed * 2f : isInWater() ? 1.25f * baseSpeed : baseSpeed,
+                        isSprinting() ? baseSpeed * 2f : baseSpeed,
                         ACCELERATION);
             } else {
                 this.rideSpeed = Mth.approach(this.rideSpeed, 0, ACCELERATION * 2);
@@ -517,12 +506,12 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
     }
 
     @Override
-    protected void jumpFromGround() {
+    public void jumpFromGround() {
         double jumpVelocity = 0.25;
         this.setDeltaMovement(this.getDeltaMovement().add(0, jumpVelocity, 0));
         this.hasImpulse = true;
-        ForgeHooks.onLivingJump(this);
-        if (this.level().isClientSide) ErsNetwork.INSTANCE.sendToServer(new VehicleJumpInWaterPacket(this.getId()));
+        CommonHooks.onLivingJump(this);
+        if (this.level().isClientSide) PacketDistributor.sendToServer(new VehicleJumpInWaterPacket(this.getId()));
     }
 
     @Override
@@ -547,7 +536,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
                             if (isFalling() && !flag1) {
                                 builder.thenLoop("animation.fall");
                             }
-                            if (isInWater() && !onGround()) {
+                            if (shouldPlaySwimAnimation()) {
                                 if (isMoving()) {
                                     if (isSprinting()) {
                                         builder.thenLoop("animation.quickly_swim_mid");
@@ -568,14 +557,16 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
                                             && getRiddenInput(player, new Vec3(0, 0, 0)).y < 0) {
                                         builder.thenLoop("animation.swim_down");
                                     } else if (this.getControllingPassenger() != null
-                                            && this.getControllingPassenger().jumping) {
+                                            && cn.aurorian.ers.accessor.LivingEntityAccessorBridge.ers$isJumping(this.getControllingPassenger())) {
                                         builder.thenLoop("animation.swim_up");
                                     } else {
                                         builder.thenLoop("animation.swim_idle");
                                     }
                                 }
                             } else {
-                                if (isMoving()) {
+                                if (getCommand() == 1) {
+                                    builder.thenLoop("animation.sit");
+                                } else if (isMoving()) {
                                     if (isSprinting()) {
                                         builder.thenLoop("animation.run");
                                     } else {
@@ -588,15 +579,13 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
                                         builder.thenLoop("animation.+right");
                                     }
                                 } else {
-                                    if (getCommand() == 1) {
-                                        builder.thenLoop("animation.sit");
-                                    } else if (mightBeSleeping()) {
+                                    if (mightBeSleeping()) {
                                         if (this.level().getRawBrightness(this.blockPosition(), 0) > 8 && isMature()) {
                                             builder.thenLoop("animation.sleep-sunlight");
                                         } else {
                                             builder.thenLoop("animation.sleep");
                                         }
-                                    } else if (onGround()) {
+                                    } else {
                                         builder.thenLoop("animation.idle");
                                     }
                                 }
@@ -617,7 +606,8 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
                 .triggerableAnim("knockdown_right", RawAnimation.begin().thenPlay("animation.knockdown_right"))
                 .triggerableAnim("jump", RawAnimation.begin().thenPlay("animation.jump"))
                 .triggerableAnim("jump_attack", RawAnimation.begin().thenPlay("animation.jump_attack"))
-                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>());
+                .setSoundKeyframeHandler(new SimpleAutoPlayingSoundKeyFrameHandler<>())
+                .setAnimationSpeedHandler(SimpleAnimationSpeedHandler::getMovementSlowdownSpeed);
 
         AnimationController<AquicornisDinosauriformisEntity> extra = new AnimationController<>(
                         this, "extra", 0, state -> PlayState.STOP)
@@ -661,22 +651,11 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
         return depth;
     }
 
-    public void tickStableHead() {
-        float pitch = this.getAnimator().getModelPitch(this.getAnimator().getPartialTick());
-        if (this.isInWater()) {
-            setStableHead(pitch < 20);
-        } else if (this.onGround()) {
-            setStableHead(true);
-        } else if (isFalling()) {
-            setStableHead(false);
-        }
-    }
-
     @Override
-    protected void dropCustomDeathLoot(@NotNull DamageSource pSource, int pLooting, boolean pRecentlyHit) {
+    protected void dropCustomDeathLoot(net.minecraft.server.level.ServerLevel level, @NotNull DamageSource pSource, boolean pRecentlyHit) {
         if (isSoul()) return;
 
-        super.dropCustomDeathLoot(pSource, pLooting, pRecentlyHit);
+        super.dropCustomDeathLoot(level, pSource, pRecentlyHit);
         if (isMature() && random.nextFloat() < 0.15f) {
             ItemStack stack = new ItemStack(ErsItems.DINOSAURIFORMIS_EGG.get());
             this.spawnAtLocation(stack);
@@ -707,9 +686,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
     @Override
     public void openCustomInventoryScreen(@NotNull Player player) {
         if (!isClientSide() && !isSoul()) {
-            NetworkHooks.openScreen(
-                    (ServerPlayer) player,
-                    new AquicornisDinosauriformisMenuProvider(this),
+            ((ServerPlayer) player).openMenu(new AquicornisDinosauriformisMenuProvider(this),
                     buf -> buf.writeInt(this.getId()));
         }
     }
@@ -721,14 +698,13 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
     }
 
     @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(FROM_BUCKET, false);
-        entityData.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
-        entityData.define(NEXT_WANTED, 0);
-        entityData.define(TAMING_PROGRESS, 0);
-        entityData.define(LAST_DIG_TIME, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(FROM_BUCKET, false);
+        builder.define(NEXT_POOP_TIME, RandomSource.create().nextInt(24000));
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(200, 400));
+        builder.define(NEXT_WANTED, 0);
+        builder.define(TAMING_PROGRESS, 0);
     }
 
     @Override
@@ -768,18 +744,13 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
                 .stop();
 
         if (this.getAttackState().isEmpty()) {
-            stopTriggeredAnimation("attack", "knockdown_left");
-            stopTriggeredAnimation("attack", "knockdown_right");
+            stopTriggeredAnim("attack", "knockdown_left");
+            stopTriggeredAnim("attack", "knockdown_right");
         }
 
         if (horizontalCollision || onGround()) {
-            stopTriggeredAnimation("attack", "jump");
+            stopTriggeredAnim("attack", "jump");
         }
-    }
-
-    @Override
-    public boolean canBreatheUnderwater() {
-        return true;
     }
 
     @Override
@@ -808,14 +779,6 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
         this.entityData.set(NEXT_POOP_TIME, time);
     }
 
-    public int getLastDigTime() {
-        return this.entityData.get(LAST_DIG_TIME);
-    }
-
-    public void setLastDigTime(int time) {
-        this.entityData.set(LAST_DIG_TIME, time);
-    }
-
     @Override
     public boolean isSaddleable() {
         return super.isSaddleable() && isMature();
@@ -829,7 +792,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1)
                 .add(Attributes.ATTACK_DAMAGE, BASE_ATTACK_DAMAGE)
                 .add(Attributes.ARMOR, 12)
-                .add(ForgeMod.SWIM_SPEED.get(), 6);
+                .add(NeoForgeMod.SWIM_SPEED, 6);
     }
 
     @Override
@@ -861,7 +824,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
 
     @Override
     public void saveToBucketTag(ItemStack pStack) {
-        this.addAdditionalSaveData(pStack.getOrCreateTag());
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.BUCKET_ENTITY_DATA, pStack, this::addAdditionalSaveData);
     }
 
     @Override
@@ -887,6 +850,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
         } else if (!isInWater() && this.moveControl instanceof AquaticMoveControl) {
             switchNavigator(true);
         }
+        AquicornisBrain.tick((ServerLevel) level(), this);
     }
 
     @Override
@@ -925,12 +889,8 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @org.jetbrains.annotations.Nullable SpawnGroupData pSpawnData,
-            @org.jetbrains.annotations.Nullable CompoundTag pDataTag) {
+            @org.jetbrains.annotations.Nullable SpawnGroupData pSpawnData) {
         if (pReason == MobSpawnType.BUCKET) {
-            if (pDataTag != null && pDataTag.contains("StringUUID")) {
-                setUUID(UUID.fromString(pDataTag.getString("StringUUID")));
-            }
 
             return pSpawnData;
         } else {
@@ -949,11 +909,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
             this.setAgeInDays(this.random.nextIntBetweenInclusive(15, 50));
             updateAgeFromServer();
             this.setHealth(this.getMaxHealth());
-            if (isMature()) {
-                if (this.random.nextFloat() < 0.15f) {
-                    TickHelper.tickLater(level(), 20, this::placeNest);
-                }
-            }
+            NestBlock.tryScheduleNest(this, pReason, ErsBlocks.DINOSAURIFORMIS_NEST.get(), 0);
 
             //            if (this.random.nextFloat() < 0.01f) {
             //                var customNameList = new String[] {""};
@@ -961,7 +917,7 @@ public class AquicornisDinosauriformisEntity extends ErsTamableVehicle<Aquicorni
             // this.setCustomName(Component.literal(customNameList[this.random.nextInt(customNameList.length)]));
             //            }
 
-            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+            return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
         }
     }
 

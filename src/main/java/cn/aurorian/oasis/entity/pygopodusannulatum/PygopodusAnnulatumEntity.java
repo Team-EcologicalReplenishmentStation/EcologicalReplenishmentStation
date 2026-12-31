@@ -4,8 +4,6 @@ import cn.aurorian.ers.client.animator.GeneralAnimator;
 import cn.aurorian.ers.entity.ErsTamable;
 import cn.aurorian.ers.entity.GeneralBodyControl;
 import cn.aurorian.ers.entity.ai.goal.MobAvodingEntityGoal;
-import cn.aurorian.ers.entity.ai.movecontrol.LimitedMoveControl;
-import cn.aurorian.ers.entity.ai.navigation.MMGroundPathNavigation;
 import cn.aurorian.ers.util.ErsUtils;
 import cn.aurorian.ers.util.SimpleAutoPlayingSoundKeyFrameHandler;
 import cn.aurorian.oasis.Oasis;
@@ -17,6 +15,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -24,29 +23,30 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
+import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.BreedGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
-import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraftforge.common.ForgeMod;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class PygopodusAnnulatumEntity extends ErsTamable<PygopodusAnnulatumEntity> {
     public PygopodusAnnulatumEntity(EntityType<? extends ErsTamable> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
-        this.moveControl = new LimitedMoveControl(this);
+        this.moveControl = new AnnulatumMoveControl(this);
         this.animator = new PygopodusAnnulatumAnimator(this);
         this.doHunger = true;
     }
@@ -75,20 +75,15 @@ public class PygopodusAnnulatumEntity extends ErsTamable<PygopodusAnnulatumEntit
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 30.0)
                 .add(Attributes.ATTACK_DAMAGE, 2)
-                .add(ForgeMod.SWIM_SPEED.get(), 3)
+                .add(NeoForgeMod.SWIM_SPEED, 3)
                 .add(Attributes.MOVEMENT_SPEED, 0.2);
     }
 
     @Override
-    protected @NotNull PathNavigation createNavigation(@NotNull Level pLevel) {
-        return new MMGroundPathNavigation(this, pLevel);
-    }
-
-    @Override
-    protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(100, 300));
-        entityData.define(EATING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(NEXT_CHANGE_TIME, this.tickCount + random.nextIntBetweenInclusive(100, 300));
+        builder.define(EATING, false);
     }
 
     @Override
@@ -181,7 +176,7 @@ public class PygopodusAnnulatumEntity extends ErsTamable<PygopodusAnnulatumEntit
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllerRegistrar) {
-        AnimationController<PygopodusAnnulatumEntity> main = new AnimationController<>(this, "main", 10, state -> {
+        AnimationController<PygopodusAnnulatumEntity> main = new AnimationController<>(this, "main", 5, state -> {
                     RawAnimation builder = RawAnimation.begin();
                     if (isInWater() && !onGround()) {
                         if (isSprinting() || ErsUtils.isMoving(this)) {
@@ -189,19 +184,17 @@ public class PygopodusAnnulatumEntity extends ErsTamable<PygopodusAnnulatumEntit
                         } else {
                             builder.thenLoop("animation.swim_idle");
                         }
+                    } else if (!isMoving()) {
+                        builder.thenLoop("animation.idle");
                     } else {
                         if (isSprinting()) {
                             builder.thenLoop("animation.run");
-                        } else if (state.isMoving() || ErsUtils.isMoving(this)) {
-                            if (isEating()) {
-                                builder.thenLoop("animation.walk2");
-                            } else {
-                                if (isBaby()) {
-                                    builder.thenLoop("animation.run");
-                                } else builder.thenLoop("animation.walk");
-                            }
+                        } else if (isEating()) {
+                            builder.thenLoop("animation.walk2");
+                        } else if (isBaby()) {
+                            builder.thenLoop("animation.run");
                         } else {
-                            builder.thenLoop("animation.idle");
+                            builder.thenLoop("animation.walk");
                         }
                     }
                     return state.setAndContinue(builder);
@@ -240,12 +233,11 @@ public class PygopodusAnnulatumEntity extends ErsTamable<PygopodusAnnulatumEntit
             @NotNull ServerLevelAccessor pLevel,
             @NotNull DifficultyInstance pDifficulty,
             @NotNull MobSpawnType pReason,
-            @Nullable SpawnGroupData pSpawnData,
-            @Nullable CompoundTag pDataTag) {
+            @Nullable SpawnGroupData pSpawnData) {
         if (pSpawnData == null) {
             pSpawnData = new AgeableMob.AgeableMobGroupData(0.2F);
         }
-        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData, pDataTag);
+        return super.finalizeSpawn(pLevel, pDifficulty, pReason, pSpawnData);
     }
 
     @Override
@@ -256,5 +248,45 @@ public class PygopodusAnnulatumEntity extends ErsTamable<PygopodusAnnulatumEntit
     @Override
     public float getSoundRange() {
         return 10f;
+    }
+
+    private static final class AnnulatumMoveControl extends MoveControl {
+        private static final float MAX_TURN_PER_TICK = 10.0F;
+
+        private AnnulatumMoveControl(PygopodusAnnulatumEntity mob) {
+            super(mob);
+        }
+
+        @Override
+        public void tick() {
+            if (this.operation == Operation.MOVE_TO && this.mob.onGround() && !this.mob.isInWater()) {
+                double offsetX = this.wantedX - this.mob.getX();
+                double offsetZ = this.wantedZ - this.mob.getZ();
+                double distance = Math.sqrt(offsetX * offsetX + offsetZ * offsetZ);
+                if (distance > 0.0005D) {
+                    float targetYaw = (float) (Mth.atan2(offsetZ, offsetX) * Mth.RAD_TO_DEG) - 90.0F;
+                    float yaw = this.mob.getYRot();
+                    float nextYaw = this.rotlerp(yaw, targetYaw, MAX_TURN_PER_TICK);
+                    this.mob.setYRot(nextYaw);
+                    this.mob.yBodyRot = nextYaw;
+                    this.mob.setXxa(0.0F);
+
+                    Vec3 velocity = this.mob.getDeltaMovement();
+                    if (Math.abs(Mth.degreesDifference(yaw, targetYaw)) > MAX_TURN_PER_TICK) {
+                        this.operation = Operation.WAIT;
+                        this.mob.setSpeed(0.0F);
+                        this.mob.setDeltaMovement(0.0D, velocity.y, 0.0D);
+                        return;
+                    }
+
+                    // Keep only forward momentum when starting toward the next path node.
+                    double forwardX = offsetX / distance;
+                    double forwardZ = offsetZ / distance;
+                    double forwardSpeed = Math.max(0.0D, velocity.x * forwardX + velocity.z * forwardZ);
+                    this.mob.setDeltaMovement(forwardSpeed * forwardX, velocity.y, forwardSpeed * forwardZ);
+                }
+            }
+            super.tick();
+        }
     }
 }

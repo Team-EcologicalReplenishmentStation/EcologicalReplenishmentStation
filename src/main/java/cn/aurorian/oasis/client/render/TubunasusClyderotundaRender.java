@@ -26,8 +26,9 @@ public class TubunasusClyderotundaRender extends ErsRenderer<TubunasusClyderotun
             PoseStack poseStack,
             float ageInTicks,
             float rotationYaw,
-            float partialTick) {
-        super.applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick);
+            float partialTick,
+            float nativeScale) {
+        super.applyRotations(animatable, poseStack, ageInTicks, rotationYaw, partialTick, nativeScale);
         float scale = animatable.getScale();
         poseStack.scale(scale, scale, scale);
 

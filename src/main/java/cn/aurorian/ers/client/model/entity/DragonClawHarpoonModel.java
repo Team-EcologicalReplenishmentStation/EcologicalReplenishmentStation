@@ -147,11 +147,8 @@ public class DragonClawHarpoonModel<T extends Entity> extends EntityModel<T> {
             @NotNull VertexConsumer vertexConsumer,
             int packedLight,
             int packedOverlay,
-            float red,
-            float green,
-            float blue,
-            float alpha) {
-        all.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+            int packedColor) {
+        all.render(poseStack, vertexConsumer, packedLight, packedOverlay, packedColor);
     }
 
     @Override

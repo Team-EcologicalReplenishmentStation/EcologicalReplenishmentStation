@@ -107,10 +107,7 @@ public class SaevusHiddenLayer extends GeoRenderLayer<TerridensaurusSaevusEntity
                         partialTick,
                         packedLight,
                         OverlayTexture.NO_OVERLAY,
-                        1.0F,
-                        1.0F,
-                        1.0F,
-                        1.0F);
+                        0xFFFFFFFF);
     }
 
     @Override

@@ -1,11 +1,18 @@
 package cn.aurorian.ers.packet;
 
 import cn.aurorian.ers.entity.ErsTamableVehicle;
-import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.server.level.ServerPlayer;
 
-public class MobAttackPacket {
+public class MobAttackPacket implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
+    public static final Type<MobAttackPacket> TYPE = new Type<>(cn.aurorian.ers.EcologicalReplenishmentStation.prefix("mob_attack_packet"));
+    public static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, MobAttackPacket> STREAM_CODEC =
+            net.minecraft.network.codec.StreamCodec.ofMember(MobAttackPacket::encode, MobAttackPacket::decode);
+
+    @Override
+    public Type<? extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> type() {
+        return TYPE;
+    }
     private final int entityId;
     private final int attackId;
 
@@ -23,13 +30,10 @@ public class MobAttackPacket {
         return new MobAttackPacket(buf.readInt(), buf.readInt());
     }
 
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (ctx.get().getDirection().getReceptionSide().isServer()) {
-                ErsTamableVehicle<?> tamable =
-                        (ErsTamableVehicle<?>) ctx.get().getSender().level().getEntity(entityId);
-
-                if (tamable == null) return;
+    public void handle(net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player
+                    && player.level().getEntity(entityId) instanceof ErsTamableVehicle<?> tamable) {
 
                 switch (this.attackId) {
                     case 1:
@@ -52,6 +56,6 @@ public class MobAttackPacket {
                 }
             }
         });
-        ctx.get().setPacketHandled(true);
+
     }
 }

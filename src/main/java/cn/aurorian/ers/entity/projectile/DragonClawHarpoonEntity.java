@@ -1,7 +1,9 @@
 package cn.aurorian.ers.entity.projectile;
 
+import cn.aurorian.ers.api.hitbox.SubHitboxEntity;
 import cn.aurorian.ers.init.ErsEntities;
 import cn.aurorian.ers.init.ErsItems;
+import cn.aurorian.ers.mixin.ThrownTridentAccessor;
 import cn.aurorian.ers.util.TickHelper;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -28,19 +30,19 @@ import net.minecraft.world.phys.Vec3;
 public class DragonClawHarpoonEntity extends ThrownTrident {
     public DragonClawHarpoonEntity(EntityType<? extends ThrownTrident> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
-        this.tridentItem = new ItemStack(ErsItems.DRAGON_CLAW_HARPOON.get());
-        this.entityData.set(ID_LOYALTY, (byte) 2);
+        this.setPickupItemStack(new ItemStack(ErsItems.DRAGON_CLAW_HARPOON.get()));
+        this.entityData.set(ThrownTridentAccessor.ers$getLoyaltyAccessor(), (byte) 2);
+        this.setBaseDamage(15.0D);
     }
 
     public DragonClawHarpoonEntity(Level pLevel, LivingEntity thrower, ItemStack pStack) {
         this(ErsEntities.DRAGON_CLAW_HARPOON.get(), pLevel);
         this.setPos(thrower.getX(), thrower.getEyeY() - 0.1F, thrower.getZ());
         this.setOwner(thrower);
-        this.tridentItem = pStack.copy();
-        this.entityData.set(ID_LOYALTY, (byte) 2);
-        this.entityData.set(ID_FOIL, pStack.hasFoil());
-        int piercingLevel = EnchantmentHelper.getTagEnchantmentLevel(Enchantments.PIERCING, pStack);
-        this.setPierceLevel((byte) piercingLevel);
+        this.setPickupItemStack(pStack.copy());
+        this.entityData.set(ThrownTridentAccessor.ers$getLoyaltyAccessor(), (byte) 2);
+        this.entityData.set(ThrownTridentAccessor.ers$getFoilAccessor(), pStack.hasFoil());
+        this.setBaseDamage(15.0D);
     }
 
     List<Entity> lootedEntities;
@@ -60,48 +62,30 @@ public class DragonClawHarpoonEntity extends ThrownTrident {
 
     @Override
     protected void onHitEntity(EntityHitResult result) {
-        Entity entity = result.getEntity();
-        float f = 12.0F;
-        if (entity instanceof LivingEntity livingentity) {
-            f += EnchantmentHelper.getDamageBonus(this.tridentItem, livingentity.getMobType());
+        Entity target = result.getEntity();
+        Entity effectTarget = target instanceof SubHitboxEntity part && part.getParent() != null
+                ? part.getParent() : target;
+        Entity owner = this.getOwner();
+        DamageSource source = this.damageSources().trident(this, owner == null ? this : owner);
+        float damage = 15.0F;
+        if (this.level() instanceof ServerLevel serverLevel) {
+            damage = EnchantmentHelper.modifyDamage(serverLevel, this.getWeaponItem(), effectTarget, source, damage);
         }
-
-        Entity entity1 = this.getOwner();
-        DamageSource $$5 = this.damageSources().trident(this, entity1 == null ? this : entity1);
-        this.dealtDamage = true;
-        SoundEvent $$6 = SoundEvents.TRIDENT_HIT;
-        if (entity.hurt($$5, f)) {
-            if (entity.getType() == EntityType.ENDERMAN) {
+        ((ThrownTridentAccessor) this).ers$setDealtDamage(true);
+        if (target.hurt(source, damage)) {
+            if (effectTarget.getType() == EntityType.ENDERMAN) {
                 return;
             }
-
-            if (entity instanceof LivingEntity livingentity1) {
-                if (entity1 instanceof LivingEntity) {
-                    EnchantmentHelper.doPostHurtEffects(livingentity1, entity1);
-                    EnchantmentHelper.doPostDamageEffects((LivingEntity) entity1, livingentity1);
-                }
-
-                this.doPostHurtEffects(livingentity1);
+            if (this.level() instanceof ServerLevel serverLevel) {
+                EnchantmentHelper.doPostAttackEffectsWithItemSource(serverLevel, effectTarget, source, this.getWeaponItem());
+            }
+            if (effectTarget instanceof LivingEntity livingTarget) {
+                this.doKnockback(livingTarget, source);
+                this.doPostHurtEffects(livingTarget);
             }
         }
-
-        this.setDeltaMovement(this.getDeltaMovement().multiply(-0.01, -0.1, -0.01));
-        float $$8 = 1.0F;
-        if (this.level() instanceof ServerLevel && this.level().isThundering() && this.isChanneling()) {
-            BlockPos $$9 = entity.blockPosition();
-            if (this.level().canSeeSky($$9)) {
-                LightningBolt $$10 = EntityType.LIGHTNING_BOLT.create(this.level());
-                if ($$10 != null) {
-                    $$10.moveTo(Vec3.atBottomCenterOf($$9));
-                    $$10.setCause(entity1 instanceof ServerPlayer ? (ServerPlayer) entity1 : null);
-                    this.level().addFreshEntity($$10);
-                    $$6 = SoundEvents.TRIDENT_THUNDER;
-                    $$8 = 5.0F;
-                }
-            }
-        }
-
-        this.playSound($$6, $$8, 1.0F);
+        this.setDeltaMovement(this.getDeltaMovement().multiply(-0.01D, -0.1D, -0.01D));
+        this.playSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.0F);
 
         if (level() instanceof ServerLevel serverLevel) {
             double startX = position().x;

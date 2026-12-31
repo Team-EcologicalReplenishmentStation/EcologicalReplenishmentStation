@@ -4,14 +4,14 @@ import cn.aurorian.ers.EcologicalReplenishmentStation;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 public class ErsCreativeTab {
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, EcologicalReplenishmentStation.MODID);
-    public static RegistryObject<CreativeModeTab> ERS_TAB = TABS.register("main", () -> CreativeModeTab.builder()
+    public static DeferredHolder<CreativeModeTab, CreativeModeTab> ERS_TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.ers_group"))
             .icon(() -> ErsItems.SWAMP_DRAGON_SADDLE.get().getDefaultInstance())
             .displayItems((par, output) -> {
@@ -46,7 +46,7 @@ public class ErsCreativeTab {
                 output.accept(ErsItems.TACHYCARIS_GUSTATUS_BUCKET.get());
                 output.accept(ErsItems.ECHINOMORPHUS_CONVERGENS_BUCKET.get());
                 output.accept(ErsItems.REMIPES_SICARIUS_BUCKET.get());
-                output.accept(ErsItems.PLESIOCHELYS_LONGICOLLIS_LARGE_BUCKET.get());
+                output.accept(ErsItems.PLESIOCHELYS_LONGICOLLIS_BUCKET.get());
                 output.accept(ErsItems.LARGE_BUCKET.get());
                 output.accept(ErsItems.LARGE_WATER_BUCKET.get());
                 output.accept(ErsItems.GILDED_HORN.get());
@@ -55,11 +55,13 @@ public class ErsCreativeTab {
                 output.accept(ErsItems.SAEVUS_EGG.get());
                 output.accept(ErsItems.DINOSAURIFORMIS_EGG.get());
                 output.accept(ErsItems.ANTIQUUS_EGG.get());
+                output.accept(ErsItems.BRACHYPTERUS_EGG.get());
+                output.accept(ErsItems.DUX_EGG.get());
                 output.accept(ErsItems.SWAMP_DRAGON_SADDLE.get());
                 output.accept(ErsItems.SAEVUS_SADDLE.get());
                 output.accept(ErsItems.DINOSAURIFORMIS_SADDLE.get());
                 output.accept(ErsItems.ANTIQUUS_SADDLE.get());
-                output.accept(ErsItems.PTEROCHIRUS_DUX_SADDLE.get());
+                output.accept(ErsItems.DUX_SADDLE.get());
                 output.accept(ErsItems.CRISTATODROMEUS_BRACHYPTERUS_SADDLE.get());
                 output.accept(ErsItems.FECES.get());
                 output.accept(ErsItems.CLOVER.get());
@@ -68,6 +70,9 @@ public class ErsCreativeTab {
                 output.accept(ErsItems.SCRATCHING_BOARD.get());
                 output.accept(ErsItems.DRIED_FISH.get());
                 output.accept(ErsItems.RIDING_GUIDE.get());
+                output.accept(ErsItems.FAST_GROWTH_FEED.get());
+                output.accept(ErsItems.INSTANT_TAME_FEED.get());
+                output.accept(ErsItems.ELITE_POTION.get());
                 output.accept(ErsItems.SOUL_CUBE_GIFT.get());
                 output.accept(ErsItems.FISH_FILLET.get());
                 output.accept(ErsItems.COOKED_FISH_FILLET.get());
@@ -99,18 +104,22 @@ public class ErsCreativeTab {
                 output.accept(ErsItems.COOKED_ACICULABULAR.get());
                 output.accept(ErsItems.LABIUM.get());
                 output.accept(ErsItems.COOKED_LABIUM.get());
-                output.accept(ErsItems.BENTHOSUCHUS_PLANIDENS.get());
-                output.accept(ErsItems.COOKED_BENTHOSUCHUS_PLANIDENS.get());
-                output.accept(ErsItems.PLESIOCHELYS_LONGICOLLIS.get());
-                output.accept(ErsItems.COOKED_PLESIOCHELYS_LONGICOLLIS.get());
+                output.accept(ErsItems.PLANIDENS.get());
+                output.accept(ErsItems.COOKED_PLANIDENS.get());
+                output.accept(ErsItems.LONGICOLLIS.get());
+                output.accept(ErsItems.COOKED_LONGICOLLIS.get());
                 output.accept(ErsItems.DINOSAURIFORMIS_MEAT.get());
                 output.accept(ErsItems.COOKED_DINOSAURIFORMIS_MEAT.get());
                 output.accept(ErsItems.ANTIQUUS_MEAT.get());
                 output.accept(ErsItems.COOKED_ANTIQUE_MEAT.get());
+                output.accept(ErsItems.BRACHYPTERUS_MEAT.get());
+                output.accept(ErsItems.COOKED_BRACHYPTERUS_MEAT.get());
+                output.accept(ErsItems.PTEROCHIRUS_DUX_MEAT.get());
+                output.accept(ErsItems.COOKED_PTEROCHIRUS_DUX_MEAT.get());
                 output.accept(ErsItems.DRAGON_BONE.get());
                 output.accept(ErsItems.TACHYCARIS_GUSTATUS_MEAT.get());
-                output.accept(ErsItems.REMIPES_SICARIUS_MEAT.get());
-                output.accept(ErsItems.COOKED_REMIPES_SICARIUS_MEAT.get());
+                output.accept(ErsItems.REMIPES_SICARIUS.get());
+                output.accept(ErsItems.COOKED_REMIPES_SICARIUS.get());
                 output.accept(ErsItems.ECHINOMORPHUS_CONVERGENS_SHELL.get());
                 // Tool and Weapon
                 output.accept(ErsItems.CHLAMYDOSELACHOIDES_TOOTH_SWORD.get());
@@ -125,6 +134,8 @@ public class ErsCreativeTab {
                 output.accept(ErsItems.SAEVUS_NEST.get());
                 output.accept(ErsItems.DINOSAURIFORMIS_NEST.get());
                 output.accept(ErsItems.ANTIQUUS_NEST.get());
+                output.accept(ErsItems.BRACHYPTERUS_NEST.get());
+                output.accept(ErsItems.DUX_NEST.get());
                 output.accept(ErsItems.ARTIFICIAL_NEST.get());
                 output.accept(ErsItems.EQUISETUM.get());
             })

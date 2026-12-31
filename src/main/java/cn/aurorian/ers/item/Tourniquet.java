@@ -37,7 +37,9 @@ public class Tourniquet extends Item {
             if (!player.getAbilities().instabuild) {
                 item.shrink(1);
             }
-            player.removeEffect(ErsMobEffects.BLEEDING.get());
+            if (!level.isClientSide) {
+                player.removeEffect(ErsMobEffects.BLEEDING);
+            }
         }
 
         level.gameEvent(entity, GameEvent.ITEM_INTERACT_FINISH, entity.getEyePosition());
@@ -50,9 +52,11 @@ public class Tourniquet extends Item {
             @NotNull Player player,
             @NotNull LivingEntity target,
             @NotNull InteractionHand pUsedHand) {
-        if (target.hasEffect(ErsMobEffects.BLEEDING.get())) {
-            ErsBleedingEffect.removeBleedingEffect(target);
-            itemStack.shrink(1);
+        if (target.hasEffect(ErsMobEffects.BLEEDING)) {
+            if (!target.level().isClientSide) {
+                ErsBleedingEffect.removeBleedingEffect(target);
+                itemStack.shrink(1);
+            }
             return InteractionResult.CONSUME;
         }
 
@@ -60,7 +64,7 @@ public class Tourniquet extends Item {
     }
 
     @Override
-    public int getUseDuration(@NotNull ItemStack pStack) {
+    public int getUseDuration(@NotNull ItemStack pStack, @NotNull LivingEntity entity) {
         return 32;
     }
 

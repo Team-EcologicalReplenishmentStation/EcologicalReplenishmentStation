@@ -30,6 +30,8 @@ public class ArtifacialNestEggLayer extends GeoRenderLayer<ArtificialNestBlockEn
         bakedModel.getBone("saevus_egg").ifPresent(bone -> bone.setHidden(true));
         bakedModel.getBone("dinosauriformis_egg").ifPresent(bone -> bone.setHidden(true));
         bakedModel.getBone("antiquus_egg").ifPresent(bone -> bone.setHidden(true));
+        bakedModel.getBone("brachypterus_egg").ifPresent(bone -> bone.setHidden(true));
+        bakedModel.getBone("dux_egg").ifPresent(bone -> bone.setHidden(true));
         bakedModel
                 .getBone(BuiltInRegistries.ITEM
                         .getKey(animatable.getEgg().getItem())

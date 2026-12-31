@@ -11,12 +11,13 @@ import org.jetbrains.annotations.NotNull;
 public class AcanthodiiToothKnife extends SwordItem {
     public AcanthodiiToothKnife(
             Tier pTier, int pAttackDamageModifier, float pAttackSpeedModifier, Properties pProperties) {
-        super(pTier, pAttackDamageModifier, pAttackSpeedModifier, pProperties);
+        super(pTier, pProperties.attributes(SwordItem.createAttributes(
+                pTier, pAttackDamageModifier, pAttackSpeedModifier)));
     }
 
     @Override
     public boolean hurtEnemy(ItemStack pStack, @NotNull LivingEntity target, @NotNull LivingEntity pAttacker) {
-        pStack.hurtAndBreak(1, pAttacker, (p_43296_) -> p_43296_.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        pStack.hurtAndBreak(1, pAttacker, EquipmentSlot.MAINHAND);
         ErsBleedingEffect.giveBleedingEffect(target, 2);
         return true;
     }

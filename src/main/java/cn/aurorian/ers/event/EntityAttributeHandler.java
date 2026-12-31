@@ -3,7 +3,7 @@ package cn.aurorian.ers.event;
 import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.entity.creatures.acanthodeschlamydoselachoides.AcanthodesChlamydoselachoidesEntity;
 import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.AquicornisDinosauriformisEntity;
-import cn.aurorian.ers.entity.creatures.argentirhynchusgadiformis.ArgentumniscusAciculabularEntity;
+import cn.aurorian.ers.entity.creatures.argentumniscusaciculabular.ArgentumniscusAciculabularEntity;
 import cn.aurorian.ers.entity.creatures.benthosuchusplanidens.BenthosuchusPlanidensPlanidensEntity;
 import cn.aurorian.ers.entity.creatures.cristatodromeusbrachypterus.CristatodromeusBrachypterusEntity;
 import cn.aurorian.ers.entity.creatures.dentisauruslongirostris.DentisaurusLongirostrisEntity;
@@ -29,12 +29,13 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
-import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 
-@Mod.EventBusSubscriber(modid = EcologicalReplenishmentStation.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = EcologicalReplenishmentStation.MODID)
 public class EntityAttributeHandler {
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
@@ -95,97 +96,97 @@ public class EntityAttributeHandler {
     }
 
     @SubscribeEvent
-    public static void registerSpawnPlacements(SpawnPlacementRegisterEvent event) {
+    public static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
         event.register(
                 ErsEntities.LATIMERIA_PERCOIDES.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkCustomWaterSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.TACHYPLEUS_GLADIUS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.OCEAN_FLOOR,
                 EntityAttributeHandler::checkSurfaceWaterAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.TACHYCARIS_GUSTATUS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.OCEAN_FLOOR,
                 EntityAttributeHandler::checkSurfaceWaterAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.ACANTHODES_CHLAMYDOSELACHOIDES.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkCustomWaterSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.LATIMERIA_SUCHOMIMUS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkCustomWaterSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.MAGNIDISCUMYZON_SARCOPTERUS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkSurfaceWaterAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.ARGENTUMNISCUS_ACICULAULAR.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkSurfaceWaterAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.TERRIDENSAURUS_SAEVUS.get(),
-                SpawnPlacements.Type.ON_GROUND,
+                SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 Animal::checkAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.MANDGEMARE_LABIUM.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkSurfaceWaterAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.BENTHOSUCHUS_PLANIDENS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkCustomWaterSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.ECHINOMORPHUS_CONVERGENS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.OCEAN_FLOOR,
                 EntityAttributeHandler::checkSurfaceWaterAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.PTEROCHIRUS_DUX.get(),
-                SpawnPlacements.Type.ON_GROUND,
+                SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 Animal::checkAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.REMIPES_SICARIUS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.OCEAN_FLOOR,
                 EntityAttributeHandler::checkSurfaceWaterAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.PLESIOCHELYS_LONGICOLLIS.get(),
-                SpawnPlacements.Type.IN_WATER,
+                SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 EntityAttributeHandler::checkCustomWaterSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
         event.register(
                 ErsEntities.CRISTATODROMEUS_BRACHYPTERUS.get(),
-                SpawnPlacements.Type.ON_GROUND,
+                SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 Animal::checkAnimalSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
     }
 
     public static boolean checkCustomWaterSpawnRules(

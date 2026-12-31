@@ -1,0 +1,119 @@
+{
+  "type": "minecraft:block",
+  "functions": [
+    {
+      "function": "minecraft:explosion_decay"
+    }
+  ],
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "conditions": [
+                {
+                  "block": "minecraft:pitcher_crop",
+                  "condition": "minecraft:block_state_property",
+                  "properties": {
+                    "half": "lower"
+                  }
+                },
+                {
+                  "chance": 0.25,
+                  "condition": "minecraft:random_chance"
+                }
+              ],
+              "functions": [
+                {
+                  "enchantment": "minecraft:fortune",
+                  "formula": "minecraft:uniform_bonus_count",
+                  "function": "minecraft:apply_bonus",
+                  "parameters": {
+                    "bonusMultiplier": 2
+                  }
+                }
+              ],
+              "name": "ers:clover"
+            },
+            {
+              "type": "minecraft:item",
+              "conditions": [
+                {
+                  "block": "minecraft:pitcher_crop",
+                  "condition": "minecraft:block_state_property",
+                  "properties": {
+                    "age": "0",
+                    "half": "lower"
+                  }
+                }
+              ],
+              "name": "minecraft:pitcher_pod"
+            },
+            {
+              "type": "minecraft:item",
+              "conditions": [
+                {
+                  "block": "minecraft:pitcher_crop",
+                  "condition": "minecraft:block_state_property",
+                  "properties": {
+                    "age": "1",
+                    "half": "lower"
+                  }
+                }
+              ],
+              "name": "minecraft:pitcher_pod"
+            },
+            {
+              "type": "minecraft:item",
+              "conditions": [
+                {
+                  "block": "minecraft:pitcher_crop",
+                  "condition": "minecraft:block_state_property",
+                  "properties": {
+                    "age": "2",
+                    "half": "lower"
+                  }
+                }
+              ],
+              "name": "minecraft:pitcher_pod"
+            },
+            {
+              "type": "minecraft:item",
+              "conditions": [
+                {
+                  "block": "minecraft:pitcher_crop",
+                  "condition": "minecraft:block_state_property",
+                  "properties": {
+                    "age": "3",
+                    "half": "lower"
+                  }
+                }
+              ],
+              "name": "minecraft:pitcher_pod"
+            },
+            {
+              "type": "minecraft:item",
+              "conditions": [
+                {
+                  "block": "minecraft:pitcher_crop",
+                  "condition": "minecraft:block_state_property",
+                  "properties": {
+                    "age": "4",
+                    "half": "lower"
+                  }
+                }
+              ],
+              "name": "minecraft:pitcher_plant"
+            }
+          ]
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecraft:blocks/pitcher_crop"
+}

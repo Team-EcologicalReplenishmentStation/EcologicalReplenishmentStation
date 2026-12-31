@@ -3,9 +3,8 @@ package cn.aurorian.ers.entity.ai.goal;
 import cn.aurorian.ers.entity.ErsTamable;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 
-public class ErsTamableHurtByTargetGoal extends HurtByTargetGoal {
+public class ErsTamableHurtByTargetGoal extends ErsHurtByTargetGoal {
     ErsTamable<?> mob;
     boolean restore;
 

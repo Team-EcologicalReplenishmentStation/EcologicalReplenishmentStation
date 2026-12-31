@@ -2,6 +2,7 @@ package cn.aurorian.ers.block;
 
 import cn.aurorian.ers.block.be.FecesBlockEntity;
 import cn.aurorian.ers.init.ErsBlockEntities;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -29,11 +30,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class SwampDragonFecesBlock extends BaseEntityBlock {
+    public static final MapCodec<SwampDragonFecesBlock> CODEC = simpleCodec(SwampDragonFecesBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
     public SwampDragonFecesBlock(Properties pProperties) {
         super(pProperties);
         this.registerDefaultState(this.defaultBlockState().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
     }
 
     @Override
@@ -106,7 +113,7 @@ public class SwampDragonFecesBlock extends BaseEntityBlock {
                 if (level1.getBlockState(blockPos.below())
                         instanceof net.minecraft.world.level.block.BonemealableBlock growable) {
                     if (growable.isValidBonemealTarget(
-                            level1, blockPos.below(), level1.getBlockState(blockPos.below()), level1.isClientSide)) {
+                            level1, blockPos.below(), level1.getBlockState(blockPos.below()))) {
                         growable.performBonemeal(
                                 (ServerLevel) level1,
                                 level1.random,

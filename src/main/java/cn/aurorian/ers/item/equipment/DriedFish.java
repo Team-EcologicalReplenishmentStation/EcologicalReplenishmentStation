@@ -14,6 +14,7 @@ public class DriedFish extends MountEquipmentItem {
     public void tickEquip(ItemStack stack, ErsTamableVehicle<?> entity) {
         if ((entity.getHunger() < 50 || entity.getHealth() < entity.getMaxHealth()) && entity.tickCount % 200 == 0) {
             stack.shrink(1);
+            entity.getInventory().setChanged();
             entity.feed(2);
             entity.heal(5);
         }

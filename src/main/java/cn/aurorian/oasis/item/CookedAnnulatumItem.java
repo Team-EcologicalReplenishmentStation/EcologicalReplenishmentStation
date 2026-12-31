@@ -3,6 +3,7 @@ package cn.aurorian.oasis.item;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -29,13 +30,13 @@ public class CookedAnnulatumItem extends Item {
     public void clearHarmfulEffects(LivingEntity living) {
         Collection<MobEffectInstance> effects = living.getActiveEffects();
 
-        List<MobEffect> toRemove = new ArrayList<>();
+        List<Holder<MobEffect>> toRemove = new ArrayList<>();
         for (MobEffectInstance effect : effects) {
-            if (effect.getEffect().getCategory() == MobEffectCategory.HARMFUL) {
+            if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
                 toRemove.add(effect.getEffect());
             }
         }
-        for (MobEffect effect : toRemove) {
+        for (Holder<MobEffect> effect : toRemove) {
             living.removeEffect(effect);
         }
     }

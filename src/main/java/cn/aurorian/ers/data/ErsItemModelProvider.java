@@ -6,8 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.client.model.generators.ItemModelProvider;
-import net.minecraftforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 public class ErsItemModelProvider extends ItemModelProvider {
     public ErsItemModelProvider(PackOutput output, ExistingFileHelper existingFileHelper) {
@@ -20,7 +20,7 @@ public class ErsItemModelProvider extends ItemModelProvider {
         this.simpleItem(ErsItems.DINOSAURIFORMIS_SADDLE.get());
         this.simpleItem(ErsItems.SAEVUS_SADDLE.get());
         this.simpleItem(ErsItems.ANTIQUUS_SADDLE.get());
-        this.simpleItem(ErsItems.PTEROCHIRUS_DUX_SADDLE.get());
+        this.simpleItem(ErsItems.DUX_SADDLE.get());
         this.simpleItem(ErsItems.CRISTATODROMEUS_BRACHYPTERUS_SADDLE.get());
         this.simpleItem(ErsItems.DENTISAURUS_LONGIROSTRIS_SPAWN_EGG.get());
         this.simpleItem(ErsItems.AQUICORNIS_DINOSAURIFORMIS_SPAWN_EGG.get());
@@ -53,17 +53,21 @@ public class ErsItemModelProvider extends ItemModelProvider {
         this.simpleItem(ErsItems.BENTHOSUCHUS_PLANIDENS_LARGE_BUCKET.get());
         this.simpleItem(ErsItems.ECHINOMORPHUS_CONVERGENS_BUCKET.get());
         this.simpleItem(ErsItems.REMIPES_SICARIUS_BUCKET.get());
-        this.simpleItem(ErsItems.PLESIOCHELYS_LONGICOLLIS_LARGE_BUCKET.get());
+        this.simpleItem(ErsItems.PLESIOCHELYS_LONGICOLLIS_BUCKET.get());
 
         this.simpleItem(ErsItems.SWAMP_DRAGON_NEST.get());
         this.simpleItem(ErsItems.SAEVUS_NEST.get());
         this.simpleItem(ErsItems.DINOSAURIFORMIS_NEST.get());
         this.simpleItem(ErsItems.ANTIQUUS_NEST.get());
+        this.simpleItem(ErsItems.BRACHYPTERUS_NEST.get());
+        this.simpleItem(ErsItems.DUX_NEST.get());
         this.simpleItem(ErsItems.ARTIFICIAL_NEST.get());
         this.simpleItem(ErsItems.SWAMP_DRAGON_EGG.get());
         this.simpleItem(ErsItems.DINOSAURIFORMIS_EGG.get());
         this.simpleItem(ErsItems.SAEVUS_EGG.get());
         this.simpleItem(ErsItems.ANTIQUUS_EGG.get());
+        this.simpleItem(ErsItems.BRACHYPTERUS_EGG.get());
+        this.simpleItem(ErsItems.DUX_EGG.get());
 
         this.simpleItem(ErsItems.EQUISETUM.get());
 
@@ -78,6 +82,9 @@ public class ErsItemModelProvider extends ItemModelProvider {
         this.simpleItem(ErsItems.COOKED_PERCH.get());
         this.simpleItem(ErsItems.DRIED_FISH.get());
         this.simpleItem(ErsItems.RIDING_GUIDE.get());
+        this.simpleItem(ErsItems.FAST_GROWTH_FEED.get());
+        this.simpleItem(ErsItems.INSTANT_TAME_FEED.get());
+        this.simpleItem(ErsItems.ELITE_POTION.get());
         this.simpleItem(ErsItems.SOUL_CUBE_GIFT.get());
         this.simpleItem(ErsItems.FISH_FILLET.get());
         this.simpleItem(ErsItems.HORSESHOE_CRAB_STINGER.get());
@@ -105,22 +112,28 @@ public class ErsItemModelProvider extends ItemModelProvider {
         this.simpleItem(ErsItems.COOKED_SAEVUS_MEAT.get());
         this.simpleItem(ErsItems.DRAGON_BONE.get());
         this.simpleItem(ErsItems.TACHYCARIS_GUSTATUS_MEAT.get());
-        this.simpleItem(ErsItems.REMIPES_SICARIUS_MEAT.get());
-        this.simpleItem(ErsItems.COOKED_REMIPES_SICARIUS_MEAT.get());
+        this.simpleItem(ErsItems.REMIPES_SICARIUS.get());
+        this.simpleItem(ErsItems.COOKED_REMIPES_SICARIUS.get());
         this.simpleItem(ErsItems.DRAGON_BONE_FLUTE.get());
         this.simpleItem(ErsItems.SOUL_FLUTE.get());
         this.simpleItem(ErsItems.ACICULABULAR.get());
         this.simpleItem(ErsItems.COOKED_ACICULABULAR.get());
         this.simpleItem(ErsItems.LABIUM.get());
         this.simpleItem(ErsItems.COOKED_LABIUM.get());
-        this.simpleItem(ErsItems.BENTHOSUCHUS_PLANIDENS.get());
-        this.simpleItem(ErsItems.COOKED_BENTHOSUCHUS_PLANIDENS.get());
-        this.simpleItem(ErsItems.PLESIOCHELYS_LONGICOLLIS.get());
-        this.simpleItem(ErsItems.COOKED_PLESIOCHELYS_LONGICOLLIS.get());
+        this.simpleItem(ErsItems.PLANIDENS.get());
+        this.simpleItem(ErsItems.COOKED_PLANIDENS.get());
+        this.simpleItem(ErsItems.LONGICOLLIS.get());
+        this.simpleItem(ErsItems.COOKED_LONGICOLLIS.get());
         this.simpleItem(ErsItems.DINOSAURIFORMIS_MEAT.get());
         this.simpleItem(ErsItems.COOKED_DINOSAURIFORMIS_MEAT.get());
         this.simpleItem(ErsItems.ANTIQUUS_MEAT.get());
         this.simpleItem(ErsItems.COOKED_ANTIQUE_MEAT.get());
+        this.simpleItem(ErsItems.REMIPES_SICARIUS.get());
+        this.simpleItem(ErsItems.COOKED_REMIPES_SICARIUS.get());
+        this.simpleItem(ErsItems.BRACHYPTERUS_MEAT.get());
+        this.simpleItem(ErsItems.COOKED_BRACHYPTERUS_MEAT.get());
+        this.simpleItem(ErsItems.PTEROCHIRUS_DUX_MEAT.get());
+        this.simpleItem(ErsItems.COOKED_PTEROCHIRUS_DUX_MEAT.get());
         this.simpleItem(ErsItems.ECHINOMORPHUS_CONVERGENS_SHELL.get());
         this.simpleItem(ErsItems.DRAGON_CLAW_HARPOON_INVENTORY.get());
         this.simpleItem(ErsItems.TOURNIQUET.get());
@@ -134,7 +147,7 @@ public class ErsItemModelProvider extends ItemModelProvider {
         this.withExistingParent(path, this.mcLoc("item/generated")).texture("layer0", this.modLoc("item/" + path));
     }
 
-    public void simpleBlockItem(Block block) {
+    private void ersSimpleBlockItem(Block block) {
         this.withExistingParent(this.blockName(block), this.modLoc("block/" + this.blockName(block)));
     }
 

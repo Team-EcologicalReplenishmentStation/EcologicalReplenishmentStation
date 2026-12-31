@@ -2,7 +2,6 @@ package cn.aurorian.ers.client;
 
 import cn.aurorian.ers.config.ErsClientConfig;
 import cn.aurorian.ers.entity.ErsTamableVehicle;
-import cn.aurorian.oasis.entity.tubunasusdurovela.TubunasusDurovelaEntity;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -10,9 +9,10 @@ import net.minecraft.client.Minecraft;
 public class MountCameraManager {
     private static CameraType previousPerspective = CameraType.FIRST_PERSON;
     private static boolean changedPerspective = false;
+    private static boolean wasRidingErsMount = false;
 
     public static void onDragonMount() {
-        if (!ErsClientConfig.ENABLE_MOUNT_CAMERA_CORRECTION.get()) {
+        if (changedPerspective || !ErsClientConfig.ENABLE_MOUNT_CAMERA_CORRECTION.get()) {
             return;
         }
 
@@ -30,51 +30,43 @@ public class MountCameraManager {
         changedPerspective = false;
     }
 
+    public static void updateMountState() {
+        Minecraft minecraft = Minecraft.getInstance();
+        boolean isRidingErsMount = minecraft.player != null
+                && minecraft.player.getVehicle() instanceof ErsTamableVehicle<?>;
+
+        if (isRidingErsMount && !wasRidingErsMount) {
+            onDragonMount();
+        } else if (!isRidingErsMount && wasRidingErsMount) {
+            onDragonDismount();
+        }
+
+        wasRidingErsMount = isRidingErsMount;
+    }
+
     public static void setMountCameraAngles(Camera camera) {
         if (!ErsClientConfig.ENABLE_MOUNT_CAMERA_CORRECTION.get()) {
             return;
         }
 
-        if (Minecraft.getInstance().player.getVehicle() instanceof ErsTamableVehicle<?> rideable) {
+        if (Minecraft.getInstance().player != null
+                && Minecraft.getInstance().player.getVehicle() instanceof ErsTamableVehicle<?> rideable) {
             if (!Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
-                var offsets = getConfiguredCameraOffsets(
-                        Minecraft.getInstance().options.getCameraType() == CameraType.THIRD_PERSON_BACK);
+                boolean isBackView = Minecraft.getInstance().options.getCameraType() == CameraType.THIRD_PERSON_BACK;
+                double distance = rideable.getThirdPersonCameraDistance(isBackView)
+                        + (isBackView
+                                ? ErsClientConfig.MOUNT_CAMERA_BACK_DISTANCE_OFFSET.get()
+                                : ErsClientConfig.MOUNT_CAMERA_FRONT_DISTANCE_OFFSET.get());
+                double verticalOffset = rideable.getThirdPersonCameraVerticalOffset(isBackView)
+                        + (isBackView
+                                ? ErsClientConfig.MOUNT_CAMERA_BACK_VERTICAL_OFFSET.get()
+                                : ErsClientConfig.MOUNT_CAMERA_FRONT_VERTICAL_OFFSET.get());
 
-                if (rideable instanceof TubunasusDurovelaEntity entity) {
-                    if (entity.getRushTimer() > 75) {
-                        offsets[0] = Math.min(offsets[0] + (double) (entity.getRushTimer() - 75) / 40, 8);
-                        offsets[1] = Math.min(offsets[1] + (double) (entity.getRushTimer() - 75) / 40, 5);
-                    }
-                    if (entity.getRushTimer() > 167) {
-                        offsets[0] = Math.min(offsets[0] + (double) (entity.getRushTimer() - 167) / 40, 9);
-                        offsets[1] = Math.min(offsets[1] + (double) (entity.getRushTimer() - 167) / 40, 6);
-                    }
-                }
-
-                camera.move(0, offsets[1], 0);
-                camera.move(-camera.getMaxZoom(offsets[0]), 0, 0);
+                cn.aurorian.ers.mixin.CameraAccessor accessor = (cn.aurorian.ers.mixin.CameraAccessor) camera;
+                accessor.ers$move(0, (float) verticalOffset, 0);
+                accessor.ers$move(-accessor.ers$getMaxZoom((float) distance), 0, 0);
                 // do distance calcs AFTER our new position is set
             }
-        }
-    }
-
-    /**
-     * 提供配置中的相机偏移值
-     *
-     * @param isBackView 是否是第三人称背后视角
-     * @return 包含三个偏移值的数组：[距离, 垂直偏移, 水平偏移]
-     */
-    private static double[] getConfiguredCameraOffsets(boolean isBackView) {
-        if (isBackView) {
-            return new double[] {
-                ErsClientConfig.MOUNT_CAMERA_BACK_DISTANCE.get(),
-                ErsClientConfig.MOUNT_CAMERA_BACK_VERTICAL_OFFSET.get(),
-            };
-        } else {
-            return new double[] {
-                ErsClientConfig.MOUNT_CAMERA_FRONT_DISTANCE.get(),
-                ErsClientConfig.MOUNT_CAMERA_FRONT_VERTICAL_OFFSET.get(),
-            };
         }
     }
 }

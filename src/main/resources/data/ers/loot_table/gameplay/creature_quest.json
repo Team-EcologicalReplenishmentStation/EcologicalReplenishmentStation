@@ -1,0 +1,50 @@
+{
+  "type": "minecraft:empty",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ers:meat_feed",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "ers:fish_feed",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "ers:fruit_feed",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "ers:hay_feed",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "ers:vegetable_feed",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "ers:worm_feed",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "ers:fast_growth_feed",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "ers:elite_potion",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

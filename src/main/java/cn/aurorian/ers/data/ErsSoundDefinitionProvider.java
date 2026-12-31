@@ -6,9 +6,9 @@ import cn.aurorian.oasis.Oasis;
 import cn.aurorian.oasis.init.OasisSounds;
 import net.minecraft.data.PackOutput;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraftforge.common.data.ExistingFileHelper;
-import net.minecraftforge.common.data.SoundDefinitionsProvider;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.common.data.SoundDefinitionsProvider;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 public class ErsSoundDefinitionProvider extends SoundDefinitionsProvider {
 
@@ -143,6 +143,52 @@ public class ErsSoundDefinitionProvider extends SoundDefinitionsProvider {
                 ErsSounds.SAEVUS_KNOCKDOWN,
                 definition().with(sound(EcologicalReplenishmentStation.prefix("saevus/knockdown"))));
 
+        this.add(
+                ErsSounds.BRACHYPTERUS_AMBIENT,
+                definition()
+                        .with(
+                                sound(EcologicalReplenishmentStation.prefix("brachypterus/ambient1")),
+                                sound(EcologicalReplenishmentStation.prefix("brachypterus/ambient2"))));
+        this.add(
+                ErsSounds.BRACHYPTERUS_ATTACK,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("brachypterus/attack"))));
+        this.add(
+                ErsSounds.BRACHYPTERUS_KNOCKDOWN,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("brachypterus/knockdown"))));
+        this.add(
+                ErsSounds.BRACHYPTERUS_RUN,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("brachypterus/run"))));
+        this.add(
+                ErsSounds.BRACHYPTERUS_WALK,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("brachypterus/walk"))));
+        this.add(
+                ErsSounds.LONGICOLLIS_AMBIENT,
+                definition()
+                        .with(
+                                sound(EcologicalReplenishmentStation.prefix("longicollis/ambient1")),
+                                sound(EcologicalReplenishmentStation.prefix("longicollis/ambient2"))));
+
+        this.add(ErsSounds.DUX_ATTACK, definition().with(sound(EcologicalReplenishmentStation.prefix("dux/attack"))));
+        this.add(ErsSounds.DUX_HURT, definition().with(sound(EcologicalReplenishmentStation.prefix("dux/hurt"))));
+        this.add(ErsSounds.DUX_JUMP, definition().with(sound(EcologicalReplenishmentStation.prefix("dux/jump"))));
+        this.add(ErsSounds.DUX_FLY, definition().with(sound(EcologicalReplenishmentStation.prefix("dux/fly"))));
+        this.add(ErsSounds.DUX_SLOW_DOWN, definition().with(sound(EcologicalReplenishmentStation.prefix("dux/slow_down"))));
+        this.add(
+                ErsSounds.DUX_KNOCKDOWN_RIGHT,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("dux/knockdown_right"))));
+        this.add(
+                ErsSounds.DUX_WALK_LEFT_FORELIMB,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("dux/walk_left_forelimb"))));
+        this.add(
+                ErsSounds.DUX_WALK_LEFT_HINDLEGS,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("dux/walk_left_hindlegs"))));
+        this.add(
+                ErsSounds.DUX_WALK_RIGHT_FORELIMB,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("dux/walk_right_forelimb"))));
+        this.add(
+                ErsSounds.DUX_WALK_RIGHT_HINDLEGS,
+                definition().with(sound(EcologicalReplenishmentStation.prefix("dux/walk_right_hindlegs"))));
+
         this.add(OasisSounds.TUBUNASUS_WALK, definition().with(sound(Oasis.prefix("tubunasus/walk"))));
         this.add(OasisSounds.DUROVELA_HURT, definition().with(sound(Oasis.prefix("tubunasus/durovela_hurt"))));
         this.add(OasisSounds.DUROVELA_CALL, definition().with(sound(Oasis.prefix("tubunasus/durovela_call"))));
@@ -174,7 +220,7 @@ public class ErsSoundDefinitionProvider extends SoundDefinitionsProvider {
                 definition().with(sound(Oasis.prefix("regius/hurt1")), sound(Oasis.prefix("regius/hurt2"))));
     }
 
-    public void register(RegistryObject<SoundEvent> soundEvent) {
+    public void register(DeferredHolder<SoundEvent, SoundEvent> soundEvent) {
         this.add(soundEvent, definition().with(sound(soundEvent.getId())));
     }
 }

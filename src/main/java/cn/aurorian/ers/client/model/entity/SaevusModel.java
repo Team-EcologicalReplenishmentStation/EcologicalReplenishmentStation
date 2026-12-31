@@ -2,9 +2,7 @@ package cn.aurorian.ers.client.model.entity;
 
 import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.entity.creatures.terridensaurussaevus.TerridensaurusSaevusEntity;
-import cn.aurorian.ers.molang.ErsMolang;
 import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.core.molang.MolangParser;
 
 public class SaevusModel extends ErsModel<TerridensaurusSaevusEntity> {
     @Override
@@ -21,6 +19,8 @@ public class SaevusModel extends ErsModel<TerridensaurusSaevusEntity> {
                             case "Guardian" -> "_guardian";
                             case "Emperor" -> "_emperor";
                             case "Taroth" -> "_taroth";
+                            case "Aurelia_aurita" -> "_aurelia_aurita";
+                            case "Sanguinonychus" -> "_sanguinonychus";
                             default -> null;
                         };
                 if (suffix != null) return EcologicalReplenishmentStation.prefix(base + suffix + ".png");
@@ -55,19 +55,5 @@ public class SaevusModel extends ErsModel<TerridensaurusSaevusEntity> {
         if (!entity.isMature())
             return EcologicalReplenishmentStation.prefix("animations/entity/terridensaurus_saevus_baby.animation.json");
         return super.getAnimationResource(entity);
-    }
-
-    @Override
-    public void applyMolangQueries(TerridensaurusSaevusEntity animatable, double animTime) {
-        super.applyMolangQueries(animatable, animTime);
-        MolangParser parser = MolangParser.INSTANCE;
-        if (animatable.getRotDirection().isNone()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 0);
-        } else if (animatable.getRotDirection().isRight()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 60);
-
-        } else if (animatable.getRotDirection().isLeft()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> -60);
-        }
     }
 }

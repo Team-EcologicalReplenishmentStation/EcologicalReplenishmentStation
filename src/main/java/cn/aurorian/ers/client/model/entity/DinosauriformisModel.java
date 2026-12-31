@@ -4,7 +4,7 @@ import cn.aurorian.ers.EcologicalReplenishmentStation;
 import cn.aurorian.ers.entity.creatures.aquicornisdinosauriformis.AquicornisDinosauriformisEntity;
 import cn.aurorian.ers.molang.ErsMolang;
 import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.core.molang.MolangParser;
+import software.bernie.geckolib.loading.math.MathParser;
 
 public class DinosauriformisModel extends ErsModel<AquicornisDinosauriformisEntity> {
 
@@ -38,20 +38,21 @@ public class DinosauriformisModel extends ErsModel<AquicornisDinosauriformisEnti
     }
 
     @Override
-    public void applyMolangQueries(AquicornisDinosauriformisEntity animatable, double animTime) {
-        super.applyMolangQueries(animatable, animTime);
-        MolangParser parser = MolangParser.INSTANCE;
+    public void applyMolangQueries(software.bernie.geckolib.animation.AnimationState<AquicornisDinosauriformisEntity> animationState, double animTime) {
+        super.applyMolangQueries(animationState, animTime);
+        AquicornisDinosauriformisEntity animatable = animationState.getAnimatable();
+        MathParser parser = new MathParser();
 
         if (animatable.getRotDirection().isNone()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 0);
-            parser.setMemoizedValue(ErsMolang.W_TURN, () -> 0);
+            parser.setVariable(ErsMolang.V_TURN, () -> 0);
+            parser.setVariable(ErsMolang.W_TURN, () -> 0);
         } else if (animatable.getRotDirection().isRight()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> 50);
-            parser.setMemoizedValue(ErsMolang.W_TURN, () -> 70);
+            parser.setVariable(ErsMolang.V_TURN, () -> 50);
+            parser.setVariable(ErsMolang.W_TURN, () -> 70);
 
         } else if (animatable.getRotDirection().isLeft()) {
-            parser.setMemoizedValue(ErsMolang.V_TURN, () -> -50);
-            parser.setMemoizedValue(ErsMolang.W_TURN, () -> -70);
+            parser.setVariable(ErsMolang.V_TURN, () -> -50);
+            parser.setVariable(ErsMolang.W_TURN, () -> -70);
         }
     }
 }

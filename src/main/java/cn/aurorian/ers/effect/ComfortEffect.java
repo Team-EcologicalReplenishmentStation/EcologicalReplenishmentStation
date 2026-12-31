@@ -16,24 +16,26 @@ public class ComfortEffect extends MobEffect {
     }
 
     @Override
-    public void applyEffectTick(@NotNull LivingEntity living, int amplifier) {
+    public boolean applyEffectTick(@NotNull LivingEntity living, int amplifier) {
         if (!(living instanceof ErsTamable<?> pet)
                 || pet.level().isClientSide
                 || !pet.doAgeTick()
                 || pet.isSoul()
                 || pet.getHunger() <= 0) {
-            return;
+            return false;
         }
 
         int comfortLevel = Math.min(amplifier, MAX_AMPLIFIER) + 1;
         if (comfortLevel > 0) {
             pet.setAgeInTicks(
                     pet.getAgeInTicks() + comfortLevel * EXTRA_AGE_TICKS_PER_LEVEL * ErsServerConfig.MATURE_RATE.get());
+            pet.updateAgeFromServer();
         }
+        return true;
     }
 
     @Override
-    public boolean isDurationEffectTick(int pDuration, int pAmplifier) {
+    public boolean shouldApplyEffectTickThisTick(int pDuration, int pAmplifier) {
         return pDuration > 0 && pDuration % 20 == 0;
     }
 }

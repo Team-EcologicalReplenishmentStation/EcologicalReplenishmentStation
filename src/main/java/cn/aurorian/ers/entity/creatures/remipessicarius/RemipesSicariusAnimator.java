@@ -4,7 +4,7 @@ import cn.aurorian.ers.client.animator.GeneralAnimator;
 import java.util.List;
 import net.minecraft.util.Mth;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 
 public class RemipesSicariusAnimator extends GeneralAnimator<RemipesSicariusEntity> {

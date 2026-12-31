@@ -110,10 +110,7 @@ public class DurovelaHiddenLayer extends GeoRenderLayer<TubunasusDurovelaEntity>
                         partialTick,
                         packedLight,
                         OverlayTexture.NO_OVERLAY,
-                        1.0F,
-                        1.0F,
-                        1.0F,
-                        1.0F);
+                        0xFFFFFFFF);
     }
 
     @Override

@@ -44,7 +44,7 @@ public class SwampDragonFecesItem extends Item {
                 stack.shrink(1);
             }
             // 播放粒子效果
-            context.getLevel().levelEvent(LevelEvent.PARTICLES_PLANT_GROWTH, context.getClickedPos(), 0);
+            context.getLevel().levelEvent(LevelEvent.PARTICLES_AND_SOUND_PLANT_GROWTH, context.getClickedPos(), 0);
             return InteractionResult.SUCCESS;
         }
 
@@ -77,7 +77,7 @@ public class SwampDragonFecesItem extends Item {
         Block block = state.getBlock();
 
         if (block instanceof BonemealableBlock growable && !(block instanceof GrassBlock)) {
-            if (growable.isValidBonemealTarget(level, pos, state, level.isClientSide)) {
+            if (growable.isValidBonemealTarget(level, pos, state)) {
                 if (RandomSource.create().nextFloat() < 0.75) {
                     growable.performBonemeal((ServerLevel) level, level.random, pos, state);
                 }
